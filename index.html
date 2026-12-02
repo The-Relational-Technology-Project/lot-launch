@@ -41,7 +41,7 @@ let SECTIONS = [];
 function blankSection() {
   // first: their answer to each question, one entry per question. It starts as
   // first thoughts and is edited in place after reading. notes: still to figure out.
-  return { first: [], passages: [], suggestions: [], notes: '', looked: false, done: false };
+  return { first: [], passages: [], suggestions: [], notes: '', looked: false, done: false, optIn: true };
 }
 
 /** Brings sections saved by earlier versions to one answer per question */
@@ -58,6 +58,9 @@ function upgrade(sec) {
     rest.plan.forEach((text, i) => { if (rest.touched?.[i] && String(text || '').trim()) rest.first[i] = text; });
   }
   delete rest.plan; delete rest.touched; delete rest.skipped;
+  // Passages used to go into the plan unless unticked. Now they go in only when ticked, so earlier defaults are cleared once
+  if (!rest.optIn && Array.isArray(rest.passages)) rest.passages = rest.passages.map((x) => ({ ...x, keep: false }));
+  rest.optIn = true;
   return rest;
 }
 
@@ -153,9 +156,9 @@ async function look(id) {
     // What they wrote in other sections goes along, so the notes can speak to their whole plan
     const plan = SECTIONS.filter((s) => s.id !== id).map((s) => ({ title: s.title, text: answers(s, state.sections[s.id]).map((x) => x.a).join(' ') })).filter((x) => x.text.trim());
     const data = await call({ action: 'guide', section: id, project: state.project, plan, answers: spec.questions.map((q, i) => ({ q, a: String(sec.first[i] || '') })) });
-    // A passage the person already unticked stays unticked if it comes back
-    const dropped = new Set(sec.passages.filter((p) => !p.keep).map((p) => p.quote));
-    sec.passages = (data.passages || []).map((p) => ({ ...p, keep: !dropped.has(p.quote) }));
+    // Passages go into the plan only when the person ticks them. Ones they already ticked stay, even if this look does not bring them back
+    const chosen = sec.passages.filter((p) => p.keep);
+    sec.passages = [...chosen, ...(data.passages || []).filter((p) => !chosen.some((c) => c.quote === p.quote)).map((p) => ({ ...p, keep: false }))];
     const added = new Set(sec.suggestions.filter((q) => q.added).map((q) => q.q));
     sec.suggestions = (data.questions || []).map((q) => ({ ...q, added: added.has(q.q) }));
     sec.looked = true;
@@ -628,12 +631,12 @@ function viewProject() {
 }
 
 function passageHtml(p, i, withKeep) {
-  return `<div class="passage${withKeep && !p.keep ? ' off' : ''}">
+  return `<div class="passage${withKeep && p.keep ? ' kept' : ''}">
     ${p.why ? `<p class="for-you"><span class="ai-tag">For your plan · AI note</span>${esc(p.why)}</p>` : ''}
     <div class="from-toolkit">From the toolkit, word for word</div>
     <blockquote>${esc(p.quote)}</blockquote>
     <div class="source">${sourceLine(p)}</div>
-    ${withKeep ? `<label class="keep"><input type="checkbox" data-keep="${i}" ${p.keep ? 'checked' : ''}> Keep this passage in my plan</label>` : ''}
+    ${withKeep ? `<label class="keep"><input type="checkbox" data-keep="${i}" ${p.keep ? 'checked' : ''}> Add this passage to my plan</label>` : ''}
   </div>`;
 }
 
@@ -647,7 +650,7 @@ function viewSection(spec) {
   if (busy) consider = `<div class="writing"><span class="pulse"></span>Looking through the toolkit for passages that fit what you wrote</div>`;
   else if (!sec.looked) consider = `<p class="part-hint">A few passages from Shareable's toolkit, word for word, each with a note on what it could mean for your building and your plan.</p>`;
   else if (!sec.passages.length) consider = `<p class="part-hint">Nothing in the toolkit matched closely. You can add a little more above and look again, or carry on.</p>`;
-  else consider = `<p class="part-hint">Picked for what you wrote. Each note is written by AI from your project and the passage under it, and stays out of your plan. The passages are Shareable's words, and the ones you keep ticked go into your plan.</p>
+  else consider = `<p class="part-hint">Picked for what you wrote. Each note is written by AI from your project and the passage under it, and stays out of your plan. The passages are Shareable's words. Tick any you want added to your plan.</p>
       ${sec.passages.map((p, i) => passageHtml(p, i, true)).join('')}
       <div class="row"><button class="btn dark" data-act="edit">Go back and edit my answers</button></div>`;
 
@@ -853,7 +856,7 @@ document.addEventListener('change', (e) => {
   if (t.dataset.keep === undefined) return;
   const sec = state.sections[state.view];
   sec.passages[Number(t.dataset.keep)].keep = t.checked;
-  t.closest('.passage').classList.toggle('off', !t.checked);
+  t.closest('.passage').classList.toggle('kept', t.checked);
   save();
 });
 
