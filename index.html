@@ -356,7 +356,7 @@ function viewWelcome() {
       <div class="hero-text">
         <div class="pill">For Co-Lab teams</div>
         <h1>Write your launch plan, one section at a time</h1>
-        <p class="lede">About 30 minutes. For each part of your plan: jot your first thoughts, see what Shareable's Library of Things Toolkit says, then write it in your own words.</p>
+        <p class="lede">Expect to spend at least an hour. For each part of your plan: jot your first thoughts, see what Shareable's Library of Things Toolkit says, then write it in your own words.</p>
         <div class="row">
           <button class="btn" data-go="project">${begun ? 'Pick up where you left off' : 'Start with your project'}</button>
         </div>
@@ -366,11 +366,12 @@ function viewWelcome() {
       </a>
     </div>
     <ol class="three">
-      <li><span class="num">1</span><div><strong>First thoughts.</strong> A minute of quick notes or gut feel.</div></li>
+      <li><span class="num">1</span><div><strong>First thoughts.</strong> Quick notes or gut feel on each question.</div></li>
       <li><span class="num">2</span><div><strong>Things to consider.</strong> A few passages from the toolkit, word for word, each tied to your building and what you wrote.</div></li>
       <li><span class="num">3</span><div><strong>Your plan, in your words.</strong> Your notes come with you. Change them after reading, and list what is still open.</div></li>
     </ol>
-    <p class="lede">${SECTIONS.length} sections, about 3 minutes each. Skip what you cannot answer yet. Your work is saved in this browser, so you can stop and come back.</p>
+    <p class="lede">Feel free to pause and come back (just don't close the window!). You'll get out of this what you put in. Feel free to spend time with the questions and add detail. You deserve a great launch plan.</p>
+    <p class="lede">${SECTIONS.length} sections. Skip what you cannot answer yet.</p>
     ${aiCard()}
     ${begun ? '<div class="row"><button class="btn quiet" data-act="reset">Start over</button></div>' : ''}
     ${footer()}
@@ -389,7 +390,7 @@ function viewProject() {
   return `<div class="col">
     <div class="pill">Step 1</div>
     <h2>About your project</h2>
-    <p class="lede">Two minutes. This goes at the top of your plan exactly as you write it, and helps find toolkit passages that fit your building.</p>
+    <p class="lede">This goes at the top of your plan exactly as you write it, and helps find toolkit passages that fit your building.</p>
     <div class="two">${short.map(field).join('')}</div>
     ${long.map(field).join('')}
     <div class="row">
@@ -431,13 +432,13 @@ function viewSection(spec) {
     </div>` : '';
 
   return `<div class="col">
-    <div class="pill">Section ${n} of ${SECTIONS.length} · about 3 minutes</div>
+    <div class="pill">Section ${n} of ${SECTIONS.length}</div>
     <h2>${esc(spec.title)}</h2>
     <p class="lede">${esc(spec.brief)}</p>
 
     <section class="part">
       ${head(1, 'First thoughts')}
-      <p class="part-hint">Quick notes or gut feel. A minute is plenty, rough is fine, and you can leave any of these blank.</p>
+      <p class="part-hint">Quick notes or gut feel. Rough is fine, take the time you need, and you can leave any of these blank.</p>
       ${spec.questions.map((q, i) => `<div class="field">
         <label for="first-${i}">${esc(q)}</label>
         <textarea id="first-${i}" data-first="${i}">${esc(sec.first[i])}</textarea>

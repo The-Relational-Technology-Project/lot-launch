@@ -13,8 +13,8 @@ Shareable, November 2026.
 ## How it works now
 
 After feedback from Shareable (November 2026), the workbook stopped writing
-anything on a person's behalf. Each section is three numbered steps, about
-three minutes in all, so the whole plan fits in half an hour:
+anything on a person's behalf. Each section is three numbered steps,
+and the welcome page tells people to expect at least an hour for the whole plan:
 
 1. **First thoughts.** Three or four questions, each with its own box for
    quick notes. Any of them can be left blank.
