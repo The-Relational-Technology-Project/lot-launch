@@ -370,10 +370,11 @@ function viewWelcome() {
       <li><span class="num">2</span><div><strong>Things to consider.</strong> A few passages from the toolkit, word for word, each tied to your building and what you wrote.</div></li>
       <li><span class="num">3</span><div><strong>Your plan, in your words.</strong> Your notes come with you. Change them after reading, and list what is still open.</div></li>
     </ol>
-    <p class="lede">Feel free to pause and come back (just don't close the window!). You'll get out of this what you put in. Feel free to spend time with the questions and add detail. You deserve a great launch plan.</p>
+    <p class="lede">Feel free to pause and come back. Your work is saved in this browser.<a class="fn-mark" href="#saved-note" aria-label="How saving works">*</a> You'll get out of this what you put in. Feel free to spend time with the questions and add detail. You deserve a great launch plan.</p>
     <p class="lede">${SECTIONS.length} sections. Skip what you cannot answer yet.</p>
     ${aiCard()}
     ${begun ? '<div class="row"><button class="btn quiet" data-act="reset">Start over</button></div>' : ''}
+    <p class="footnote" id="saved-note">* How saving works: what you write is kept on this device, inside this browser. There is no account and nothing to log in to. Close the window, come back to this address in the same browser, and your work will be here. It will not be there on another device or in a different browser, in a private or incognito window, or after you clear your browsing data. Before a long break, you can download what you have as a Word file from "Your launch plan".</p>
     ${footer()}
   </div>`;
 }
