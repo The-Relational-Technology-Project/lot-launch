@@ -16,21 +16,22 @@ After feedback from Shareable (November 2026), the workbook stopped writing
 anything on a person's behalf. Each section is three numbered steps,
 and the welcome page tells people to expect at least an hour for the whole plan:
 
-1. **First thoughts.** Three or four questions, each with its own box for
-   quick notes. Any of them can be left blank.
-2. **Things to consider.** Three or four toolkit passages quoted word for word,
-   with links, chosen for those notes. The server checks every quote against
-   the toolkit and drops any that is not exact. Each opens with a short note,
-   labelled as AI, on what the passage could mean for this team's building,
-   city and plan (it also sees what they wrote in other sections); the note
-   is not part of the plan.
-3. **Your plan, in your words.** The same questions again, with the first
-   thoughts copied in under each, so nobody types twice, and the person
-   changes them after reading. Beside it sits
-   "Still to figure out", a notepad only the person writes in. The tool can
+1. **Your plan, in your words.** Three or four questions, each with its own
+   box. People start with first thoughts, and any box can be left blank.
+2. **Things to consider.** A button brings three or four toolkit passages
+   quoted word for word, with links, chosen for what they wrote. The server
+   checks every quote against the toolkit and drops any that is not exact.
+   Each opens with a short note, labelled as AI, on what the passage could
+   mean for this team's building, city and plan (it also sees what they wrote
+   in other sections); the note is not part of the plan. The person then goes
+   back to the same boxes to refine what they wrote. There is no second set
+   of boxes.
+3. **Still to figure out.** A notepad only the person writes in. The tool can
    suggest questions the passages raise, and a tap adds one.
 
-The final plan is the person's step 3 words, the passages they kept and their
+"Looks good, next" at the foot of the section moves on.
+
+The final plan is the person's own answers, the passages they kept and their
 open questions, section by section. No sentence in it is
 written by AI. Every page carries an "experiment" label.
 
