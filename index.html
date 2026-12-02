@@ -64,7 +64,8 @@ function upgrade(sec) {
 function blank() {
   const sections = {};
   for (const s of SECTIONS) sections[s.id] = blankSection();
-  return { view: 'welcome', project: {}, sections };
+  // guide: the action guide on the plan page, drafted from their answers and theirs to edit
+  return { view: 'welcome', project: {}, sections, guide: null };
 }
 
 let state;
@@ -75,6 +76,7 @@ function load() {
     const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
     if (saved && saved.sections) {
       state = { ...state, ...saved, sections: state.sections };
+      if (!state.guide || !Array.isArray(state.guide.phases)) state.guide = null;
       for (const s of SECTIONS) if (saved.sections[s.id]) state.sections[s.id] = { ...blankSection(), ...upgrade(saved.sections[s.id]) };
       return;
     }
@@ -92,7 +94,7 @@ function save() {
 }
 
 // Not saved: what is happening right now
-const live = { busy: null, error: null, navOpen: false, upload: { step: 'idle', name: '', found: null, error: null, note: '' }, ask: { open: false, q: '', passages: null, busy: false, error: null } };
+const live = { busy: null, error: null, navOpen: false, upload: { step: 'idle', name: '', found: null, error: null, note: '' }, guide: { busy: false, error: null, editing: false }, ask: { open: false, q: '', passages: null, busy: false, error: null } };
 
 // ---------- Small helpers ----------
 
@@ -341,33 +343,88 @@ function uploadCard() {
   return `<div class="card upload"><h3>Already have something written?</h3>${body}</div>`;
 }
 
+// ---------- The action guide: a timeline of steps drafted from their answers ----------
+
+/** What the action guide is drafted from: every answer, kept passage and open question */
+function guideInputs() {
+  return SECTIONS.map((s) => {
+    const sec = state.sections[s.id];
+    return { id: s.id, answers: answers(s, sec), open: lines(sec.notes), kept: kept(sec).map((k) => k.quote) };
+  }).filter((x) => x.answers.length || x.open.length);
+}
+
+/** Changes whenever their answers do, so the page can say the guide is behind */
+function guideSig() {
+  let h = 5381;
+  for (const ch of JSON.stringify([state.project, guideInputs()])) h = ((h << 5) + h + ch.charCodeAt(0)) | 0;
+  return String(h);
+}
+
+const guidePhases = () => (state.guide?.phases || []).map((ph) => ({ when: String(ph.when || '').trim(), steps: (ph.steps || []).map((x) => String(x).trim()).filter(Boolean) })).filter((ph) => ph.steps.length);
+
+async function buildGuide() {
+  const g = live.guide;
+  if (g.busy) return;
+  if (state.guide?.edited && !confirm('Draft the action guide again? This replaces the steps you edited.')) return;
+  g.busy = true; g.error = null; g.editing = false;
+  render();
+  try {
+    const sig = guideSig();
+    const data = await call({ action: 'actions', project: state.project, sections: guideInputs() });
+    if (!(data.phases || []).length) throw new Error('There was not enough in your answers to draft steps from. Add a little more and try again.');
+    state.guide = { phases: data.phases, sig, edited: false };
+    save();
+  } catch (err) {
+    g.error = err.message;
+  }
+  g.busy = false;
+  render();
+}
+
+/** Every open question, with the section it came from */
+function openQuestions() {
+  const out = [];
+  for (const s of SECTIONS) for (const l of lines(state.sections[s.id].notes)) out.push({ text: l, from: s.title });
+  return out;
+}
+
 /**
- * The plan as a flat list of blocks, the one shape every export is made from.
- * Text the person wrote is carried as is: no trimming inside it, no rewording.
+ * The plan as a flat list of blocks, the one shape every export is made from:
+ * the action guide, everything still to figure out, then an appendix with what
+ * they wrote in each section. Text the person wrote is carried as is.
  */
 function planBlocks() {
   const p = state.project;
   const out = [{ t: 'title', text: 'Library of Things Launch Plan' }];
-  for (const f of PROJECT_FIELDS) if (String(p[f.key] || '').trim()) out.push({ t: 'label', text: f.label }, { t: 'own', text: p[f.key] });
-  const open = [];
+  for (const f of PROJECT_FIELDS) if (f.short && String(p[f.key] || '').trim()) out.push({ t: 'label', text: f.label }, { t: 'own', text: p[f.key] });
+  const phases = guidePhases();
+  if (phases.length) {
+    out.push({ t: 'part', text: 'Action guide' });
+    for (const ph of phases) { out.push({ t: 'phase', text: ph.when }); for (const step of ph.steps) out.push({ t: 'step', text: step }); }
+  }
+  const open = openQuestions();
+  if (open.length) out.push({ t: 'part', text: 'Still to figure out' }, ...open.map((o) => ({ t: 'step', text: o.text, from: o.from })));
+  out.push({ t: 'part', text: 'Appendix: what we wrote in each section', newPage: true });
+  for (const f of PROJECT_FIELDS) if (!f.short && String(p[f.key] || '').trim()) out.push({ t: 'label', text: f.label }, { t: 'own', text: p[f.key] });
   for (const s of SECTIONS) {
     const sec = state.sections[s.id];
     if (!started(sec)) continue;
     out.push({ t: 'h1', text: s.title });
-    if (answered(sec)) { out.push({ t: 'h2', text: 'Our plan' }); for (const x of answers(s, sec)) out.push({ t: 'label', text: x.q }, { t: 'own', text: x.a }); }
+    for (const x of answers(s, sec)) out.push({ t: 'label', text: x.q }, { t: 'own', text: x.a });
     if (kept(sec).length) {
       out.push({ t: 'h2', text: 'From the toolkit' });
       for (const k of kept(sec)) out.push({ t: 'quote', text: k.quote, source: k.heading, url: k.url });
     }
     if (lines(sec.notes).length) {
       out.push({ t: 'h2', text: 'Still to figure out' });
-      for (const l of lines(sec.notes)) { out.push({ t: 'li', text: l }); open.push({ t: 'li', text: l, from: s.title }); }
+      for (const l of lines(sec.notes)) out.push({ t: 'li', text: l });
     }
   }
-  if (open.length) out.push({ t: 'h1', text: 'Everything still to figure out' }, ...open);
-  out.push({ t: 'small', text: 'Our plan and open questions are exactly as we wrote them. Toolkit passages are quoted word for word from the Library of Things Toolkit 2.0 by Shareable (CC BY-NC-ND 4.0).', source: 'shareable.net/toolkit/library-of-things', url: TOOLKIT });
+  out.push({ t: 'small', text: `${phases.length ? 'The action guide was drafted by AI from our answers and edited by us. ' : ''}Everything in the appendix is exactly as we wrote it. Toolkit passages are quoted word for word from the Library of Things Toolkit 2.0 by Shareable (CC BY-NC-ND 4.0).`, source: 'shareable.net/toolkit/library-of-things', url: TOOLKIT });
   return out;
 }
+
+const withFrom = (b) => `${b.text}${b.from ? ` (${b.from})` : ''}`;
 
 /** For pasting into Google Docs or Word: real headings, quotes and links */
 function planHtml() {
@@ -375,15 +432,36 @@ function planHtml() {
   return planBlocks().map((b) => {
     switch (b.t) {
       case 'title': return `<h1>${esc(b.text)}</h1>`;
-      case 'h1': return `<h2>${esc(b.text)}</h2>`;
-      case 'h2': return `<h3>${esc(b.text)}</h3>`;
-      case 'label': return `<p><b>${esc(b.text)}</b></p>`;
+      case 'part': return `<h2>${esc(b.text)}</h2>`;
+      case 'h1': return `<h3>${esc(b.text)}</h3>`;
+      case 'h2': return `<h4>${esc(b.text)}</h4>`;
+      case 'label': case 'phase': return `<p><b>${esc(b.text)}</b></p>`;
       case 'own': return `<p>${own(b.text)}</p>`;
       case 'quote': return `<blockquote><p><i>“${esc(b.text)}”</i></p><p>Source: <a href="${esc(b.url)}">${esc(b.source)}</a></p></blockquote>`;
-      case 'li': return `<ul><li>${esc(b.text)}${b.from ? ` (${esc(b.from)})` : ''}</li></ul>`;
+      case 'step': return `<ul><li>☐ ${esc(withFrom(b))}</li></ul>`;
+      case 'li': return `<ul><li>${esc(withFrom(b))}</li></ul>`;
       default: return `<p><small>${esc(b.text)} <a href="${esc(b.url)}">${esc(b.source)}</a></small></p>`;
     }
   }).join('\n').replace(/<\/ul>\n<ul>/g, '');
+}
+
+/** The plan as plain text */
+function planMarkdown() {
+  return planBlocks().map((b) => {
+    switch (b.t) {
+      case 'title': return `# ${b.text}\n`;
+      case 'part': return `\n## ${b.text}\n`;
+      case 'h1': return `\n### ${b.text}\n`;
+      case 'h2': return `\n#### ${b.text}\n`;
+      case 'label': return `**${b.text}**\n`;
+      case 'phase': return `\n**${b.text}**\n`;
+      case 'own': return `${b.text}\n`;
+      case 'quote': return `> ${b.text}\n\nSource: ${b.source}, ${b.url}\n`;
+      case 'step': return `- [ ] ${withFrom(b)}`;
+      case 'li': return `- ${withFrom(b)}`;
+      default: return `\n${b.text} ${b.url}`;
+    }
+  }).join('\n');
 }
 
 // ---------- Word file (.docx), written here so nothing is uploaded anywhere ----------
@@ -433,12 +511,15 @@ function planDocx() {
   const body = planBlocks().map((b) => {
     switch (b.t) {
       case 'title': return para('Title', run(b.text));
-      case 'h1': return para('Heading1', run(b.text));
-      case 'h2': return para('Heading2', run(b.text));
+      case 'part': return (b.newPage ? '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' : '') + para('Heading1', run(b.text));
+      case 'h1': return para('Heading2', run(b.text));
+      case 'h2': return para('Heading3', run(b.text));
       case 'label': return para('Label', run(b.text));
+      case 'phase': return para('Phase', run(b.text));
+      case 'step': return para('Bullet', run(`☐\t${withFrom(b)}`));
       case 'own': return para('Normal', run(b.text));
       case 'quote': return para('Quote', run(`“${b.text}”`)) + para('Source', run('Source: ') + link(b.source, b.url));
-      case 'li': return para('Bullet', run(`•\t${b.text}${b.from ? ` (${b.from})` : ''}`));
+      case 'li': return para('Bullet', run(`•\t${withFrom(b)}`));
       default: return para('Source', run(`${b.text} `) + link(b.source, b.url));
     }
   }).join('');
@@ -450,7 +531,9 @@ function planDocx() {
     + style('Normal', 'Normal', '', '')
     + style('Title', 'Title', '<w:spacing w:after="240"/>', `<w:b/>${navy}<w:sz w:val="52"/><w:szCs w:val="52"/>`, '<w:next w:val="Normal"/>')
     + style('Heading1', 'heading 1', '<w:keepNext/><w:spacing w:before="400" w:after="120"/><w:outlineLvl w:val="0"/>', `<w:b/>${navy}<w:sz w:val="34"/><w:szCs w:val="34"/>`, '<w:next w:val="Normal"/>')
-    + style('Heading2', 'heading 2', '<w:keepNext/><w:spacing w:before="240" w:after="80"/><w:outlineLvl w:val="1"/>', '<w:b/><w:caps/><w:color w:val="3C5347"/><w:sz w:val="20"/><w:szCs w:val="20"/>', '<w:next w:val="Normal"/>')
+    + style('Heading2', 'heading 2', '<w:keepNext/><w:spacing w:before="320" w:after="100"/><w:outlineLvl w:val="1"/>', `<w:b/>${navy}<w:sz w:val="27"/><w:szCs w:val="27"/>`, '<w:next w:val="Normal"/>')
+    + style('Heading3', 'heading 3', '<w:keepNext/><w:spacing w:before="200" w:after="80"/><w:outlineLvl w:val="2"/>', '<w:b/><w:caps/><w:color w:val="3C5347"/><w:sz w:val="20"/><w:szCs w:val="20"/>', '<w:next w:val="Normal"/>')
+    + style('Phase', 'Phase', '<w:keepNext/><w:spacing w:before="200" w:after="60"/>', `<w:b/>${navy}<w:sz w:val="23"/><w:szCs w:val="23"/>`)
     + style('Label', 'Label', '<w:keepNext/><w:spacing w:after="20"/>', '<w:color w:val="55608A"/><w:sz w:val="20"/><w:szCs w:val="20"/>')
     + style('Quote', 'Quote', '<w:spacing w:after="40"/><w:ind w:left="454" w:right="454"/>', '<w:i/>')
     + style('Source', 'Source', '<w:ind w:left="454"/>', '<w:color w:val="55608A"/><w:sz w:val="18"/><w:szCs w:val="18"/>')
@@ -466,38 +549,13 @@ function planDocx() {
   ]);
 }
 
-/** The plan as plain text. Answers and open questions go in exactly as typed. */
-function planMarkdown() {
-  const p = state.project;
-  const out = ['# Library of Things Launch Plan', ''];
-  for (const f of PROJECT_FIELDS) if (String(p[f.key] || '').trim()) out.push(`**${f.label}**`, '', p[f.key], '');
-  const open = [];
-  for (const s of SECTIONS) {
-    const sec = state.sections[s.id];
-    if (!started(sec)) continue;
-    out.push(`## ${s.title}`, '');
-    if (answered(sec)) { out.push('### Our plan', ''); for (const x of answers(s, sec)) out.push(`**${x.q}**`, '', x.a, ''); }
-    if (kept(sec).length) {
-      out.push('### From the toolkit', '');
-      for (const k of kept(sec)) out.push(`> ${k.quote}`, '', `Source: ${k.heading}, ${k.url}`, '');
-    }
-    if (lines(sec.notes).length) {
-      out.push('### Still to figure out', '', ...lines(sec.notes).map((l) => `- ${l}`), '');
-      for (const l of lines(sec.notes)) open.push(`${l} (${s.title})`);
-    }
-  }
-  if (open.length) out.push('## Everything still to figure out', '', ...open.map((l) => `- ${l}`), '');
-  out.push(`Our plan and open questions are exactly as we wrote them. Toolkit passages are quoted word for word from the Library of Things Toolkit 2.0 by Shareable (CC BY-NC-ND 4.0): ${TOOLKIT}`);
-  return out.join('\n');
-}
-
 // ---------- Views ----------
 
 function footer() {
   return `<footer>
     An experiment by the Relational Tech Project, built on the <a href="${TOOLKIT}" target="_blank" rel="noopener">Library of Things Toolkit 2.0</a> by Shareable (CC BY-NC-ND 4.0). It is not the toolkit itself.
     Check anything about insurance, legal or money with your own advisors.
-    <span class="no-print">What you write stays in this browser. It is sent to an AI model only to find toolkit passages that fit and to note how they connect to your project. The AI never writes or changes your plan.</span>
+    <span class="no-print">What you write stays in this browser. It is sent to an AI model only to find toolkit passages that fit and to note how they connect to your project, and to draft your action guide. The AI never changes what you wrote.</span>
   </footer>`;
 }
 
@@ -506,10 +564,11 @@ function aiCard() {
     <div class="prose">
       <h3>How AI is used here, and how it is not</h3>
       <ul>
-        <li><strong>You write the plan.</strong> Your words and your open questions go into the final plan exactly as you typed them.</li>
+        <li><strong>You write the plan.</strong> Your answers and your open questions go into the final plan exactly as you typed them.</li>
         <li><strong>The toolkit speaks for itself.</strong> Passages are quoted word for word from Shareable's toolkit, with a link to the page they came from.</li>
         <li><strong>If you upload a document,</strong> AI sorts your own paragraphs under the questions they answer. It moves them whole and does not reword them.</li>
         <li><strong>AI connects the two.</strong> It reads what you wrote to pick which toolkit passages to show, writes a short note on what each could mean for your building and your plan, and suggests questions you might add. Each of those is labelled, and none of it goes into your plan unless you add it.</li>
+        <li><strong>AI drafts the action guide.</strong> At the end, it turns your answers into steps on a timeline. That draft is labelled, built only from what you wrote, and every step is yours to edit.</li>
       </ul>
     </div>
   </div>`;
@@ -636,38 +695,76 @@ function viewSection(spec) {
   </div>`;
 }
 
+function guideHtml() {
+  const g = live.guide;
+  const phases = guidePhases();
+  const ready = guideInputs().some((x) => x.answers.length);
+  if (g.busy) return `<div class="writing" role="status"><span class="pulse"></span>Drafting your action guide from your answers. This can take half a minute</div>`;
+  const error = g.error ? `<div class="error no-print" role="alert">${esc(g.error)}</div>` : '';
+  if (!phases.length && !g.editing) return `<div class="no-print">
+      <p class="part-hint">A step-by-step guide on a timeline, from now to opening day and the first months after. AI drafts it from what you wrote in each section, and then every step is yours to edit.</p>
+      ${error}
+      <div class="row"><button class="btn" data-act="guide-build" ${ready ? '' : 'disabled'}>Draft my action guide</button></div>
+      ${ready ? '' : '<p class="hint">Answer a few questions in the sections first.</p>'}
+    </div>`;
+  if (g.editing) return `<p class="part-hint">One step per line. Change the wording, the order or the timing, add your own, or delete what does not fit.</p>
+      ${(state.guide.phases || []).map((ph, i) => `<div class="field">
+        <input type="text" data-gwhen="${i}" value="${esc(ph.when)}" aria-label="When">
+        <textarea data-gsteps="${i}" class="notes" aria-label="Steps, one per line">${esc((ph.steps || []).join('\n'))}</textarea>
+      </div>`).join('')}
+      <div class="row"><button class="btn small" data-act="guide-done">Done editing</button><button class="btn quiet small" data-act="guide-add">Add a time period</button></div>`;
+  const behind = state.guide.sig !== guideSig();
+  return `<ol class="timeline">${phases.map((ph) => `<li><div class="when">${esc(ph.when)}</div><ul class="todo">${ph.steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></li>`).join('')}</ol>
+    <p class="made"><span class="ai-tag">AI draft</span>${state.guide.edited ? 'Drafted by AI from your answers, then edited by you.' : 'Drafted by AI from your answers. Edit any step so it says what you mean.'}</p>
+    ${behind ? '<p class="hint no-print">Your answers have changed since this was drafted.</p>' : ''}
+    ${error}
+    <div class="row no-print"><button class="btn dark small" data-act="guide-edit">Edit the steps</button><button class="btn quiet small" data-act="guide-build">${behind ? 'Draft again from my latest answers' : 'Draft again'}</button></div>`;
+}
+
 function viewPlan() {
   const p = state.project;
   const begun = SECTIONS.filter((s) => started(state.sections[s.id]));
   const missing = SECTIONS.filter((s) => !started(state.sections[s.id]));
-  const open = [];
-  const body = begun.map((s) => {
+  const open = openQuestions();
+  const appendix = begun.map((s) => {
     const sec = state.sections[s.id];
-    for (const l of lines(sec.notes)) open.push({ text: l, from: s.title });
     return `<section class="plan-section">
-      <h2>${esc(s.title)}</h2>
-      ${answered(sec) ? `<h3 class="plan-sub">Our plan</h3>${answers(s, sec).map((x) => `<div class="qa"><p class="q">${esc(x.q)}</p><p class="verbatim">${esc(x.a)}</p></div>`).join('')}` : ''}
-      ${kept(sec).length ? `<h3 class="plan-sub">From the toolkit</h3>${kept(sec).map((k) => `<div class="passage"><blockquote>${esc(k.quote)}</blockquote><div class="source">${sourceLine(k)}</div></div>`).join('')}` : ''}
-      ${lines(sec.notes).length ? `<h3 class="plan-sub">Still to figure out</h3><ul class="verbatim-list">${lines(sec.notes).map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
+      <h3>${esc(s.title)}</h3>
+      ${answers(s, sec).map((x) => `<div class="qa"><p class="q">${esc(x.q)}</p><p class="verbatim">${esc(x.a)}</p></div>`).join('')}
+      ${kept(sec).length ? `<h4 class="plan-sub">From the toolkit</h4>${kept(sec).map((k) => `<div class="passage"><blockquote>${esc(k.quote)}</blockquote><div class="source">${sourceLine(k)}</div></div>`).join('')}` : ''}
+      ${lines(sec.notes).length ? `<h4 class="plan-sub">Still to figure out</h4><ul class="verbatim-list">${lines(sec.notes).map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
     </section>`;
   }).join('');
-  const facts = PROJECT_FIELDS.filter((f) => String(p[f.key] || '').trim())
-    .map((f) => `<dt>${esc(f.label)}</dt><dd class="verbatim">${esc(p[f.key])}</dd>`).join('');
-  return `<div class="col">
-    <div class="pill">Your plan</div>
+  const short = PROJECT_FIELDS.filter((f) => f.short && String(p[f.key] || '').trim());
+  const long = PROJECT_FIELDS.filter((f) => !f.short && String(p[f.key] || '').trim());
+  return `<div class="col plan">
+    <div class="pill no-print">Your plan</div>
     <h1>Library of Things Launch Plan</h1>
-    ${facts ? `<dl class="facts">${facts}</dl>` : ''}
-    ${begun.length ? `<p class="provenance">Your plan and open questions are exactly as you wrote them. Toolkit passages are quoted word for word, with links. No part of this plan was written by AI.</p>
-    <div class="row no-print">
+    ${short.length ? `<p class="plan-facts">${short.map((f) => `<span><small>${esc(f.label)}</small> ${esc(p[f.key])}</span>`).join('')}</p>` : ''}
+    ${begun.length ? `<div class="row no-print">
       <button class="btn" data-act="print">Print or save as PDF</button>
       <button class="btn dark" data-act="word">Download as Word</button>
       <button class="btn dark" data-act="copy">Copy for Google Docs or Word</button>
     </div>` : `<p class="lede">Nothing here yet. Start with the first section and your plan will collect here.</p>
       <div class="row"><button class="btn" data-go="${SECTIONS[0].id}">Go to the first section</button></div>`}
-    ${body}
-    ${open.length ? `<section class="plan-section open-qs"><h2>Everything still to figure out</h2>
-      <div class="prose"><p>Your own list, gathered from every section. Bring it to your team, your residents, or your next 1:1 with Shareable.</p></div>
-      <ul class="verbatim-list">${open.map((o) => `<li>${esc(o.text)} <span style="color:var(--soft)">(${esc(o.from)})</span></li>`).join('')}</ul></section>` : ''}
+
+    ${begun.length ? `<section class="plan-part${guidePhases().length || live.guide.editing ? '' : ' no-print'}">
+      <h2>Action guide</h2>
+      ${guideHtml()}
+    </section>
+
+    ${open.length ? `<section class="plan-part">
+      <h2>Still to figure out</h2>
+      <p class="part-hint no-print">Your own list, gathered from every section. Bring it to your team, your residents, or your next 1:1 with Shareable.</p>
+      <ul class="todo">${open.map((o) => `<li>${esc(o.text)} <span class="from">${esc(o.from)}</span></li>`).join('')}</ul>
+    </section>` : ''}
+
+    <section class="plan-part appendix">
+      <h2>Appendix: what we wrote in each section</h2>
+      <p class="part-hint">Exactly as you wrote it. Toolkit passages are quoted word for word, with links.</p>
+      ${long.map((f) => `<div class="qa"><p class="q">${esc(f.label)}</p><p class="verbatim">${esc(p[f.key])}</p></div>`).join('')}
+      ${appendix}
+    </section>` : ''}
     ${begun.length && missing.length ? `<p class="lede no-print">Not started yet: ${missing.map((s) => `<a href="#" data-go="${s.id}">${esc(s.title)}</a>`).join(', ')}.</p>` : ''}
     ${footer()}
   </div>`;
@@ -745,6 +842,8 @@ document.addEventListener('input', (e) => {
     sec.first[Number(t.dataset.first)] = t.value; save();
   }
   else if (t.dataset.notes !== undefined) { sec.notes = t.value; save(); }
+  else if (t.dataset.gwhen !== undefined) { state.guide.phases[Number(t.dataset.gwhen)].when = t.value; state.guide.edited = true; save(); }
+  else if (t.dataset.gsteps !== undefined) { state.guide.phases[Number(t.dataset.gsteps)].steps = t.value.split('\n'); state.guide.edited = true; save(); }
   else if (t.id === 'ask-q') live.ask.q = t.value;
 });
 
@@ -786,6 +885,10 @@ document.addEventListener('click', async (e) => {
     case 'reset':
       if (confirm('Start over? This clears everything you wrote from this browser.')) { state = blank(); live.ask = { open: false, q: '', passages: null, busy: false, error: null }; save(); go('welcome'); }
       break;
+    case 'guide-build': buildGuide(); break;
+    case 'guide-edit': live.guide.editing = true; render(); break;
+    case 'guide-add': state.guide.phases.push({ when: '', steps: [] }); state.guide.edited = true; save(); render(); break;
+    case 'guide-done': state.guide.phases = guidePhases(); live.guide.editing = false; save(); render(); break;
     case 'upload-apply': applyUpload(); break;
     case 'upload-clear': live.upload = { step: 'idle', name: '', found: null, error: null, note: '' }; render(); break;
     case 'print': window.print(); break;
