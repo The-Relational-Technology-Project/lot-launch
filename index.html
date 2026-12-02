@@ -39,10 +39,9 @@ let SECTIONS = [];
 // ---------- State ----------
 
 function blankSection() {
-  // One entry per question. first: quick notes (step 1). plan: their own words
-  // for the plan (step 3), which follows the first notes until they change it
-  // (touched). notes: still to figure out.
-  return { first: [], plan: [], touched: [], passages: [], suggestions: [], notes: '', looked: false, skipped: false, done: false };
+  // first: their answer to each question, one entry per question. It starts as
+  // first thoughts and is edited in place after reading. notes: still to figure out.
+  return { first: [], passages: [], suggestions: [], notes: '', looked: false, done: false };
 }
 
 /** Brings sections saved by earlier versions to one answer per question */
@@ -53,6 +52,12 @@ function upgrade(sec) {
   // The one-box version: its text goes under the first question, nothing is lost
   if (typeof rest.first === 'string') rest.first = rest.first.trim() ? [rest.first] : [];
   if (typeof rest.plan === 'string') { rest.touched = [Boolean(planTouched)]; rest.plan = [rest.plan]; }
+  // Versions with a second set of boxes for the plan: what they wrote there is their answer now
+  if (Array.isArray(rest.plan)) {
+    rest.first = Array.isArray(rest.first) ? rest.first : [];
+    rest.plan.forEach((text, i) => { if (rest.touched?.[i] && String(text || '').trim()) rest.first[i] = text; });
+  }
+  delete rest.plan; delete rest.touched; delete rest.skipped;
   return rest;
 }
 
@@ -94,13 +99,11 @@ const live = { busy: null, error: null, navOpen: false, upload: { step: 'idle', 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sectionById = (id) => SECTIONS.find((s) => s.id === id);
 const lines = (text) => String(text || '').split('\n').filter((l) => l.trim());
-/** What the step 3 box for a question shows: their first notes, until they change it there */
-const planText = (sec, i) => String((sec.touched[i] ? sec.plan[i] : sec.first[i]) || '');
-/** Their words for the plan on one question: step 3, or their first notes if that is blank */
-const words = (sec, i) => (planText(sec, i).trim() ? planText(sec, i) : String(sec.first[i] || ''));
+/** Their words for the plan on one question */
+const words = (sec, i) => String(sec.first[i] || '');
 /** The questions they answered in a section, with their words */
 const answers = (spec, sec) => spec.questions.map((q, i) => ({ q, a: words(sec, i) })).filter((x) => x.a.trim());
-const answered = (sec) => sec.first.concat(sec.plan).some((v) => String(v || '').trim());
+const answered = (sec) => sec.first.some((v) => String(v || '').trim());
 const kept = (sec) => sec.passages.filter((p) => p.keep);
 const started = (sec) => answered(sec) || kept(sec).length > 0 || lines(sec.notes).length > 0;
 
@@ -531,7 +534,7 @@ function viewWelcome() {
     <ol class="three">
       <li><span class="num">1</span><div><strong>First thoughts.</strong> Quick notes or gut feel on each question.</div></li>
       <li><span class="num">2</span><div><strong>Things to consider.</strong> A few passages from the toolkit, word for word, each tied to your building and what you wrote.</div></li>
-      <li><span class="num">3</span><div><strong>Your plan, in your words.</strong> Your notes come with you. Change them after reading, and list what is still open.</div></li>
+      <li><span class="num">3</span><div><strong>Your plan, in your words.</strong> Go back to what you wrote and refine it, then list what is still open.</div></li>
     </ol>
     <p class="lede">Feel free to pause and come back. Your work is saved in this browser.<a class="fn-mark" href="#saved-note" aria-label="How saving works">*</a> You'll get out of this what you put in. Feel free to spend time with the questions and add detail. You deserve a great launch plan.</p>
     <p class="lede">${SECTIONS.length} sections. Skip what you cannot answer yet.</p>
@@ -579,17 +582,15 @@ function viewSection(spec) {
   const sec = state.sections[spec.id];
   const n = SECTIONS.indexOf(spec) + 1;
   const busy = live.busy === spec.id;
-  // Steps 2 and 3 open once they have looked, or chosen to go on without the toolkit
-  const open = sec.looked || sec.skipped;
   const head = (num, title) => `<h3 class="step-head"><span class="num">${num}</span>${title}</h3>`;
 
   let consider;
-  if (busy) consider = `<div class="writing"><span class="pulse"></span>Looking through the toolkit for passages that fit your notes</div>`;
+  if (busy) consider = `<div class="writing"><span class="pulse"></span>Looking through the toolkit for passages that fit what you wrote</div>`;
   else if (!sec.looked) consider = `<p class="part-hint">A few passages from Shareable's toolkit, word for word, each with a note on what it could mean for your building and your plan.</p>`;
-  else if (!sec.passages.length) consider = `<p class="part-hint">Nothing in the toolkit matched closely. You can add a little more in step 1 and look again, or carry on.</p>
-      <div class="row"><button class="btn dark small" data-act="look">Look again</button></div>`;
+  else if (!sec.passages.length) consider = `<p class="part-hint">Nothing in the toolkit matched closely. You can add a little more above and look again, or carry on.</p>`;
   else consider = `<p class="part-hint">Picked for what you wrote. Each note is written by AI from your project and the passage under it, and stays out of your plan. The passages are Shareable's words, and the ones you keep ticked go into your plan.</p>
-      ${sec.passages.map((p, i) => passageHtml(p, i, true)).join('')}`;
+      ${sec.passages.map((p, i) => passageHtml(p, i, true)).join('')}
+      <div class="row"><button class="btn dark" data-act="edit">Go back and edit my answers</button></div>`;
 
   const suggestions = sec.suggestions.length ? `<div class="suggest">
       <div class="tag"><span class="ai-tag">AI suggestion</span> Questions the toolkit passages raise. Tap one to add it to your list.</div>
@@ -601,17 +602,18 @@ function viewSection(spec) {
     <h2>${esc(spec.title)}</h2>
     <p class="lede">${esc(spec.brief)}</p>
 
-    <section class="part">
-      ${head(1, 'First thoughts')}
-      <p class="part-hint">Quick notes or gut feel. Rough is fine, take the time you need, and you can leave any of these blank.</p>
+    <section class="part" id="write-part">
+      ${head(1, 'Your plan, in your words')}
+      <p class="part-hint">${sec.looked
+        ? 'Now that you have read what the toolkit says, change or add to anything here. This goes into your plan exactly as written.'
+        : 'Start with first thoughts: quick notes or gut feel. Rough is fine, and you can leave any of these blank. You will come back to refine them.'}</p>
       ${spec.questions.map((q, i) => `<div class="field">
         <label for="first-${i}">${esc(q)}</label>
         <textarea id="first-${i}" data-first="${i}">${esc(sec.first[i])}</textarea>
       </div>`).join('')}
       ${live.error ? `<div class="error" role="alert">${esc(live.error)}</div>` : ''}
       <div class="row">
-        ${busy ? '' : `<button class="btn${open ? ' dark small' : ''}" data-act="look">${sec.looked ? 'Changed your notes? Look again' : 'See things to consider'}</button>`}
-        ${open || busy ? '' : `<button class="btn quiet" data-act="skip-toolkit">Write my plan without the toolkit</button>`}
+        ${busy ? '' : `<button class="btn${sec.looked ? ' dark small' : ''}" data-act="look">${sec.looked ? 'Changed your answers? See things to consider again' : 'See things to consider'}</button>`}
       </div>
     </section>
 
@@ -620,22 +622,16 @@ function viewSection(spec) {
       ${consider}
     </section>
 
-    <section class="part${open ? '' : ' later'}" id="plan-part">
-      ${head(3, 'Your plan, in your words')}
-      ${open ? `<p class="part-hint">Your first thoughts are copied here. Change them however you like now that you have read the toolkit. This goes into your plan exactly as written.</p>
-      ${spec.questions.map((q, i) => `<div class="field">
-        <label for="plan-${i}">${esc(q)}</label>
-        <textarea id="plan-${i}" data-plan="${i}">${esc(planText(sec, i))}</textarea>
-      </div>`).join('')}
-      <label class="part-hint sub" for="notes"><strong>Still to figure out.</strong> Your own list, one per line. Nothing lands here unless you put it here.</label>
+    <section class="part" id="open-part">
+      ${head(3, 'Still to figure out')}
+      <label class="part-hint" for="notes">Your own list of open questions, one per line. Nothing lands here unless you put it here.</label>
       <textarea id="notes" data-notes placeholder="For example: do we need a permit for the container?">${esc(sec.notes)}</textarea>
       ${suggestions}
-      <div class="row">
-        <button class="btn" data-act="accept">Looks good, next</button>
-      </div>` : `<p class="part-hint">After reading, you write this part of your plan and list what is still open. Your first thoughts come with you.</p>`}
     </section>
 
-    ${open ? '' : `<div class="row"><button class="btn quiet" data-go="${nextAfter(spec.id)}">Skip this section for now</button></div>`}
+    <div class="row next">
+      <button class="btn${sec.looked ? '' : ' dark'}" data-act="accept">Looks good, next</button>
+    </div>
     ${footer()}
   </div>`;
 }
@@ -746,13 +742,8 @@ document.addEventListener('input', (e) => {
   const sec = state.sections[state.view];
   if (t.dataset.project) { state.project[t.dataset.project] = t.value; save(); }
   else if (t.dataset.first !== undefined) {
-    const i = Number(t.dataset.first);
-    sec.first[i] = t.value; save();
-    // The step 3 box follows along until they write in it
-    const box = document.getElementById(`plan-${i}`);
-    if (box && !sec.touched[i]) box.value = t.value;
+    sec.first[Number(t.dataset.first)] = t.value; save();
   }
-  else if (t.dataset.plan !== undefined) { const i = Number(t.dataset.plan); sec.plan[i] = t.value; sec.touched[i] = true; save(); }
   else if (t.dataset.notes !== undefined) { sec.notes = t.value; save(); }
   else if (t.id === 'ask-q') live.ask.q = t.value;
 });
@@ -789,7 +780,7 @@ document.addEventListener('click', async (e) => {
   const sec = state.sections[id];
   switch (el.dataset.act) {
     case 'look': look(id); break;
-    case 'skip-toolkit': sec.skipped = true; save(); render(); document.getElementById('plan-part').scrollIntoView({ block: 'start' }); break;
+    case 'edit': document.getElementById('write-part').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); document.getElementById('first-0').focus({ preventScroll: true }); break;
     case 'accept': sec.done = true; go(nextAfter(id)); break;
     case 'nav': live.navOpen = !live.navOpen; renderSide(); break;
     case 'reset':

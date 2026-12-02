@@ -422,6 +422,7 @@ footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--line);
 .pick:focus-within { box-shadow: 0 0 0 3px var(--blue); }
 .found { margin: 0 0 10px; padding-left: 1.2em; }
 .found span { color: var(--soft); font-size: 0.9rem; }
+.row.next { margin-top: 34px; padding-top: 24px; border-top: 1.5px solid var(--line); }
 .fn-mark { text-decoration: none; font-weight: 700; padding: 0 2px; }
 .footnote { margin: 26px 0 0; font-size: 0.88rem; line-height: 1.5; color: var(--soft); }
 .part-hint strong { color: var(--navy); }
