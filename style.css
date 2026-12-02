@@ -413,6 +413,8 @@ footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--line);
 .part.later { opacity: 0.5; }
 .part.later .num { background: transparent; color: var(--navy); border: 1.5px solid var(--navy); }
 .part-hint.sub { margin-top: 20px; }
+.fn-mark { text-decoration: none; font-weight: 700; padding: 0 2px; }
+.footnote { margin: 26px 0 0; font-size: 0.88rem; line-height: 1.5; color: var(--soft); }
 .part-hint strong { color: var(--navy); }
 .three { list-style: none; margin: 26px 0 18px; padding: 0; display: grid; gap: 12px; }
 .three li { display: flex; gap: 12px; align-items: flex-start; }
