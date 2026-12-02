@@ -363,7 +363,8 @@ footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--line);
 .part { margin-top: 38px; }
 .part-head { margin: 0 0 8px; font-size: 1rem; line-height: 1.9; }
 .part-hint { display: block; font-weight: 400; color: var(--soft); font-size: 0.95rem; margin: 0 0 4px; }
-.part .field:first-of-type { margin-top: 14px; }
+.part .field { margin-top: 16px; }
+.part .field textarea { min-height: 78px; }
 .notes { min-height: 120px; }
 
 .passage { background: var(--white); border: 1.5px solid var(--navy); border-radius: 4px; padding: 16px 18px 14px; margin-top: 12px; }
@@ -374,6 +375,10 @@ footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--line);
 .passage .source { margin-top: 8px; font-size: 0.88rem; }
 .passage .source span { color: var(--soft); }
 .ai-note { margin: 10px 0 0; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 0.92rem; color: var(--soft); }
+.for-you { margin: 0 0 14px; font-size: 1.02rem; line-height: 1.5; }
+.for-you .ai-tag { display: table; margin: 0 0 6px; }
+.from-toolkit { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--green); margin: 0 0 4px; }
+.passage:has(.for-you) blockquote { font-size: 1rem; border-left: 3px solid var(--blue); padding-left: 12px; }
 .ai-tag { display: inline-block; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; background: var(--lilac, #D0C4D4); color: var(--navy); padding: 1px 7px; border-radius: 3px; margin-right: 4px; vertical-align: 1px; }
 .keep { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-weight: 500; font-size: 0.95rem; min-height: 32px; cursor: pointer; }
 .keep input { width: 20px; height: 20px; accent-color: var(--navy); margin: 0; }
@@ -407,8 +412,6 @@ footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--line);
 .step-head { display: flex; align-items: center; gap: 10px; font-family: var(--serif); font-weight: 500; font-size: 1.4rem; letter-spacing: -0.015em; margin: 0 0 8px; }
 .part.later { opacity: 0.5; }
 .part.later .num { background: transparent; color: var(--navy); border: 1.5px solid var(--navy); }
-.nudges { margin: 4px 0 6px; padding-left: 1.2em; color: var(--soft); font-size: 0.95rem; }
-.nudges li { margin-bottom: 2px; }
 .part-hint.sub { margin-top: 20px; }
 .part-hint strong { color: var(--navy); }
 .three { list-style: none; margin: 26px 0 18px; padding: 0; display: grid; gap: 12px; }

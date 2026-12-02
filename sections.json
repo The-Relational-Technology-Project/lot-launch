@@ -1,5 +1,5 @@
 {
-  "_readme": "This one file sets what the workbook asks. Change a title, a nudge or the order here and both the page and the server follow. Each section needs a unique id (letters only). 'questions' are shown as nudges under one notes box, so keep them short and keep to three or four. 'toolkit' tells the search where to look: 'search' is extra words to look for, 'sections' are toolkit sections to favour (matched on the start of their name), and 'always' is a chapter that is always included. After editing, run ./deploy.sh so the server picks it up.",
+  "_readme": "This one file sets what the workbook asks. Change a title, a nudge or the order here and both the page and the server follow. Each section needs a unique id (letters only). Each of the 'questions' gets its own box, in step 1 and again in step 3, so keep them short and keep to three or four. 'toolkit' tells the search where to look: 'search' is extra words to look for, 'sections' are toolkit sections to favour (matched on the start of their name), and 'always' is a chapter that is always included. After editing, run ./deploy.sh so the server picks it up.",
   "project": [
     {
       "key": "org",

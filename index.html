@@ -39,17 +39,21 @@ let SECTIONS = [];
 // ---------- State ----------
 
 function blankSection() {
-  // first: quick notes (step 1). plan: their own words for the plan (step 3),
-  // started from the first notes until they change it. notes: still to figure out.
-  return { first: '', plan: '', planTouched: false, passages: [], suggestions: [], notes: '', looked: false, skipped: false, done: false };
+  // One entry per question. first: quick notes (step 1). plan: their own words
+  // for the plan (step 3), which follows the first notes until they change it
+  // (touched). notes: still to figure out.
+  return { first: [], plan: [], touched: [], passages: [], suggestions: [], notes: '', looked: false, skipped: false, done: false };
 }
 
-/** Sections saved before the three steps had one answer per question */
+/** Brings sections saved by earlier versions to one answer per question */
 function upgrade(sec) {
-  if (!Array.isArray(sec.answers)) return sec;
-  const joined = sec.answers.filter((a) => String(a || '').trim()).join('\n\n');
-  const { answers, ...rest } = sec;
-  return { ...rest, first: joined, plan: joined, planTouched: Boolean(joined) };
+  const { answers, planTouched, ...rest } = sec;
+  // The first version already had one answer per question
+  if (Array.isArray(answers) && !rest.first) { rest.first = answers.map((a) => String(a || '')); rest.plan = []; }
+  // The one-box version: its text goes under the first question, nothing is lost
+  if (typeof rest.first === 'string') rest.first = rest.first.trim() ? [rest.first] : [];
+  if (typeof rest.plan === 'string') { rest.touched = [Boolean(planTouched)]; rest.plan = [rest.plan]; }
+  return rest;
 }
 
 function blank() {
@@ -90,9 +94,13 @@ const live = { busy: null, error: null, navOpen: false, ask: { open: false, q: '
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sectionById = (id) => SECTIONS.find((s) => s.id === id);
 const lines = (text) => String(text || '').split('\n').filter((l) => l.trim());
-/** Their words for the plan: what they wrote in step 3, or their first notes if they stopped at step 1 */
-const words = (sec) => (String(sec.plan || '').trim() ? sec.plan : sec.first) || '';
-const answered = (sec) => Boolean(words(sec).trim());
+/** What the step 3 box for a question shows: their first notes, until they change it there */
+const planText = (sec, i) => String((sec.touched[i] ? sec.plan[i] : sec.first[i]) || '');
+/** Their words for the plan on one question: step 3, or their first notes if that is blank */
+const words = (sec, i) => (planText(sec, i).trim() ? planText(sec, i) : String(sec.first[i] || ''));
+/** The questions they answered in a section, with their words */
+const answers = (spec, sec) => spec.questions.map((q, i) => ({ q, a: words(sec, i) })).filter((x) => x.a.trim());
+const answered = (sec) => sec.first.concat(sec.plan).some((v) => String(v || '').trim());
 const kept = (sec) => sec.passages.filter((p) => p.keep);
 const started = (sec) => answered(sec) || kept(sec).length > 0 || lines(sec.notes).length > 0;
 
@@ -137,15 +145,15 @@ async function look(id) {
   render();
   document.getElementById('toolkit-part')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   try {
-    const data = await call({ action: 'guide', section: id, project: state.project, answers: [{ q: `First thoughts on ${spec.title}. Things to touch on: ${spec.questions.join(' ')}`, a: sec.first }] });
+    // What they wrote in other sections goes along, so the notes can speak to their whole plan
+    const plan = SECTIONS.filter((s) => s.id !== id).map((s) => ({ title: s.title, text: answers(s, state.sections[s.id]).map((x) => x.a).join(' ') })).filter((x) => x.text.trim());
+    const data = await call({ action: 'guide', section: id, project: state.project, plan, answers: spec.questions.map((q, i) => ({ q, a: String(sec.first[i] || '') })) });
     // A passage the person already unticked stays unticked if it comes back
     const dropped = new Set(sec.passages.filter((p) => !p.keep).map((p) => p.quote));
     sec.passages = (data.passages || []).map((p) => ({ ...p, keep: !dropped.has(p.quote) }));
     const added = new Set(sec.suggestions.filter((q) => q.added).map((q) => q.q));
     sec.suggestions = (data.questions || []).map((q) => ({ ...q, added: added.has(q.q) }));
     sec.looked = true;
-    // Step 3 starts from their own first notes, so nobody types twice
-    if (!sec.planTouched) sec.plan = sec.first;
   } catch (err) {
     live.error = err.message;
   }
@@ -181,7 +189,7 @@ function planBlocks() {
     const sec = state.sections[s.id];
     if (!started(sec)) continue;
     out.push({ t: 'h1', text: s.title });
-    if (answered(sec)) out.push({ t: 'h2', text: 'Our plan' }, { t: 'own', text: words(sec) });
+    if (answered(sec)) { out.push({ t: 'h2', text: 'Our plan' }); for (const x of answers(s, sec)) out.push({ t: 'label', text: x.q }, { t: 'own', text: x.a }); }
     if (kept(sec).length) {
       out.push({ t: 'h2', text: 'From the toolkit' });
       for (const k of kept(sec)) out.push({ t: 'quote', text: k.quote, source: k.heading, url: k.url });
@@ -303,7 +311,7 @@ function planMarkdown() {
     const sec = state.sections[s.id];
     if (!started(sec)) continue;
     out.push(`## ${s.title}`, '');
-    if (answered(sec)) out.push('### Our plan', '', words(sec), '');
+    if (answered(sec)) { out.push('### Our plan', ''); for (const x of answers(s, sec)) out.push(`**${x.q}**`, '', x.a, ''); }
     if (kept(sec).length) {
       out.push('### From the toolkit', '');
       for (const k of kept(sec)) out.push(`> ${k.quote}`, '', `Source: ${k.heading}, ${k.url}`, '');
@@ -324,7 +332,7 @@ function footer() {
   return `<footer>
     An experiment by the Relational Tech Project, built on the <a href="${TOOLKIT}" target="_blank" rel="noopener">Library of Things Toolkit 2.0</a> by Shareable (CC BY-NC-ND 4.0). It is not the toolkit itself.
     Check anything about insurance, legal or money with your own advisors.
-    <span class="no-print">What you write stays in this browser. It is sent to an AI model only to find toolkit passages that fit. The AI never writes or changes your plan.</span>
+    <span class="no-print">What you write stays in this browser. It is sent to an AI model only to find toolkit passages that fit and to note how they connect to your project. The AI never writes or changes your plan.</span>
   </footer>`;
 }
 
@@ -335,7 +343,7 @@ function aiCard() {
       <ul>
         <li><strong>You write the plan.</strong> Your words and your open questions go into the final plan exactly as you typed them.</li>
         <li><strong>The toolkit speaks for itself.</strong> Passages are quoted word for word from Shareable's toolkit, with a link to the page they came from.</li>
-        <li><strong>AI only points.</strong> It reads what you wrote to pick which toolkit passages to show, adds a one-line note on why, and suggests questions you might add. Each of those is labelled.</li>
+        <li><strong>AI connects the two.</strong> It reads what you wrote to pick which toolkit passages to show, writes a short note on what each could mean for your building and your plan, and suggests questions you might add. Each of those is labelled, and none of it goes into your plan unless you add it.</li>
       </ul>
     </div>
   </div>`;
@@ -348,7 +356,7 @@ function viewWelcome() {
       <div class="hero-text">
         <div class="pill">For Co-Lab teams</div>
         <h1>Write your launch plan, one section at a time</h1>
-        <p class="lede">About 30 minutes. For each part of your plan: jot your first thoughts, see what Shareable's Library of Things Toolkit says, then write it in your own words.</p>
+        <p class="lede">Expect to spend at least an hour. For each part of your plan: jot your first thoughts, see what Shareable's Library of Things Toolkit says, then write it in your own words.</p>
         <div class="row">
           <button class="btn" data-go="project">${begun ? 'Pick up where you left off' : 'Start with your project'}</button>
         </div>
@@ -358,11 +366,12 @@ function viewWelcome() {
       </a>
     </div>
     <ol class="three">
-      <li><span class="num">1</span><div><strong>First thoughts.</strong> A minute of quick notes or gut feel.</div></li>
-      <li><span class="num">2</span><div><strong>Things to consider.</strong> A few passages from the toolkit, word for word, picked for your notes.</div></li>
+      <li><span class="num">1</span><div><strong>First thoughts.</strong> Quick notes or gut feel on each question.</div></li>
+      <li><span class="num">2</span><div><strong>Things to consider.</strong> A few passages from the toolkit, word for word, each tied to your building and what you wrote.</div></li>
       <li><span class="num">3</span><div><strong>Your plan, in your words.</strong> Your notes come with you. Change them after reading, and list what is still open.</div></li>
     </ol>
-    <p class="lede">${SECTIONS.length} sections, about 3 minutes each. Skip what you cannot answer yet. Your work is saved in this browser, so you can stop and come back.</p>
+    <p class="lede">Feel free to pause and come back (just don't close the window!). You'll get out of this what you put in. Feel free to spend time with the questions and add detail. You deserve a great launch plan.</p>
+    <p class="lede">${SECTIONS.length} sections. Skip what you cannot answer yet.</p>
     ${aiCard()}
     ${begun ? '<div class="row"><button class="btn quiet" data-act="reset">Start over</button></div>' : ''}
     ${footer()}
@@ -381,7 +390,7 @@ function viewProject() {
   return `<div class="col">
     <div class="pill">Step 1</div>
     <h2>About your project</h2>
-    <p class="lede">Two minutes. This goes at the top of your plan exactly as you write it, and helps find toolkit passages that fit your building.</p>
+    <p class="lede">This goes at the top of your plan exactly as you write it, and helps find toolkit passages that fit your building.</p>
     <div class="two">${short.map(field).join('')}</div>
     ${long.map(field).join('')}
     <div class="row">
@@ -393,10 +402,11 @@ function viewProject() {
 
 function passageHtml(p, i, withKeep) {
   return `<div class="passage${withKeep && !p.keep ? ' off' : ''}">
+    ${p.why ? `<p class="for-you"><span class="ai-tag">For your plan · AI note</span>${esc(p.why)}</p>` : ''}
+    <div class="from-toolkit">From the toolkit, word for word</div>
     <blockquote>${esc(p.quote)}</blockquote>
     <div class="source">${sourceLine(p)}</div>
-    ${p.why ? `<p class="ai-note"><span class="ai-tag">AI note</span> ${esc(p.why)}</p>` : ''}
-    ${withKeep ? `<label class="keep"><input type="checkbox" data-keep="${i}" ${p.keep ? 'checked' : ''}> Keep in my plan</label>` : ''}
+    ${withKeep ? `<label class="keep"><input type="checkbox" data-keep="${i}" ${p.keep ? 'checked' : ''}> Keep this passage in my plan</label>` : ''}
   </div>`;
 }
 
@@ -410,10 +420,10 @@ function viewSection(spec) {
 
   let consider;
   if (busy) consider = `<div class="writing"><span class="pulse"></span>Looking through the toolkit for passages that fit your notes</div>`;
-  else if (!sec.looked) consider = `<p class="part-hint">A few passages from Shareable's toolkit, word for word, picked for what you jotted down.</p>`;
+  else if (!sec.looked) consider = `<p class="part-hint">A few passages from Shareable's toolkit, word for word, each with a note on what it could mean for your building and your plan.</p>`;
   else if (!sec.passages.length) consider = `<p class="part-hint">Nothing in the toolkit matched closely. You can add a little more in step 1 and look again, or carry on.</p>
       <div class="row"><button class="btn dark small" data-act="look">Look again</button></div>`;
-  else consider = `<p class="part-hint">Word for word from Shareable's toolkit, picked for your notes. Read them, then write your plan below. Untick any you do not want kept in your plan.</p>
+  else consider = `<p class="part-hint">Picked for what you wrote. Each note is written by AI from your project and the passage under it, and stays out of your plan. The passages are Shareable's words, and the ones you keep ticked go into your plan.</p>
       ${sec.passages.map((p, i) => passageHtml(p, i, true)).join('')}`;
 
   const suggestions = sec.suggestions.length ? `<div class="suggest">
@@ -422,15 +432,17 @@ function viewSection(spec) {
     </div>` : '';
 
   return `<div class="col">
-    <div class="pill">Section ${n} of ${SECTIONS.length} · about 3 minutes</div>
+    <div class="pill">Section ${n} of ${SECTIONS.length}</div>
     <h2>${esc(spec.title)}</h2>
     <p class="lede">${esc(spec.brief)}</p>
 
     <section class="part">
       ${head(1, 'First thoughts')}
-      <label class="part-hint" for="first">Quick notes or gut feel. A minute is plenty, and rough is fine. You might touch on:</label>
-      <ul class="nudges">${spec.questions.map((q) => `<li>${esc(q)}</li>`).join('')}</ul>
-      <textarea id="first" data-first class="notes">${esc(sec.first)}</textarea>
+      <p class="part-hint">Quick notes or gut feel. Rough is fine, take the time you need, and you can leave any of these blank.</p>
+      ${spec.questions.map((q, i) => `<div class="field">
+        <label for="first-${i}">${esc(q)}</label>
+        <textarea id="first-${i}" data-first="${i}">${esc(sec.first[i])}</textarea>
+      </div>`).join('')}
       ${live.error ? `<div class="error" role="alert">${esc(live.error)}</div>` : ''}
       <div class="row">
         ${busy ? '' : `<button class="btn${open ? ' dark small' : ''}" data-act="look">${sec.looked ? 'Changed your notes? Look again' : 'See things to consider'}</button>`}
@@ -445,8 +457,11 @@ function viewSection(spec) {
 
     <section class="part${open ? '' : ' later'}" id="plan-part">
       ${head(3, 'Your plan, in your words')}
-      ${open ? `<label class="part-hint" for="plan">${sec.planTouched ? 'This goes into your plan exactly as written.' : 'Your first thoughts are copied here. Change them however you like now that you have read the toolkit. This goes into your plan exactly as written.'}</label>
-      <textarea id="plan" data-plan class="notes">${esc(sec.plan)}</textarea>
+      ${open ? `<p class="part-hint">Your first thoughts are copied here. Change them however you like now that you have read the toolkit. This goes into your plan exactly as written.</p>
+      ${spec.questions.map((q, i) => `<div class="field">
+        <label for="plan-${i}">${esc(q)}</label>
+        <textarea id="plan-${i}" data-plan="${i}">${esc(planText(sec, i))}</textarea>
+      </div>`).join('')}
       <label class="part-hint sub" for="notes"><strong>Still to figure out.</strong> Your own list, one per line. Nothing lands here unless you put it here.</label>
       <textarea id="notes" data-notes placeholder="For example: do we need a permit for the container?">${esc(sec.notes)}</textarea>
       ${suggestions}
@@ -470,7 +485,7 @@ function viewPlan() {
     for (const l of lines(sec.notes)) open.push({ text: l, from: s.title });
     return `<section class="plan-section">
       <h2>${esc(s.title)}</h2>
-      ${answered(sec) ? `<h3 class="plan-sub">Our plan</h3><p class="verbatim">${esc(words(sec))}</p>` : ''}
+      ${answered(sec) ? `<h3 class="plan-sub">Our plan</h3>${answers(s, sec).map((x) => `<div class="qa"><p class="q">${esc(x.q)}</p><p class="verbatim">${esc(x.a)}</p></div>`).join('')}` : ''}
       ${kept(sec).length ? `<h3 class="plan-sub">From the toolkit</h3>${kept(sec).map((k) => `<div class="passage"><blockquote>${esc(k.quote)}</blockquote><div class="source">${sourceLine(k)}</div></div>`).join('')}` : ''}
       ${lines(sec.notes).length ? `<h3 class="plan-sub">Still to figure out</h3><ul class="verbatim-list">${lines(sec.notes).map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
     </section>`;
@@ -565,8 +580,14 @@ document.addEventListener('input', (e) => {
   const t = e.target;
   const sec = state.sections[state.view];
   if (t.dataset.project) { state.project[t.dataset.project] = t.value; save(); }
-  else if (t.dataset.first !== undefined) { sec.first = t.value; save(); }
-  else if (t.dataset.plan !== undefined) { sec.plan = t.value; sec.planTouched = true; save(); }
+  else if (t.dataset.first !== undefined) {
+    const i = Number(t.dataset.first);
+    sec.first[i] = t.value; save();
+    // The step 3 box follows along until they write in it
+    const box = document.getElementById(`plan-${i}`);
+    if (box && !sec.touched[i]) box.value = t.value;
+  }
+  else if (t.dataset.plan !== undefined) { const i = Number(t.dataset.plan); sec.plan[i] = t.value; sec.touched[i] = true; save(); }
   else if (t.dataset.notes !== undefined) { sec.notes = t.value; save(); }
   else if (t.id === 'ask-q') live.ask.q = t.value;
 });
@@ -602,7 +623,7 @@ document.addEventListener('click', async (e) => {
   const sec = state.sections[id];
   switch (el.dataset.act) {
     case 'look': look(id); break;
-    case 'skip-toolkit': sec.skipped = true; if (!sec.planTouched) sec.plan = sec.first; save(); render(); document.getElementById('plan-part').scrollIntoView({ block: 'start' }); break;
+    case 'skip-toolkit': sec.skipped = true; save(); render(); document.getElementById('plan-part').scrollIntoView({ block: 'start' }); break;
     case 'accept': sec.done = true; go(nextAfter(id)); break;
     case 'nav': live.navOpen = !live.navOpen; renderSide(); break;
     case 'reset':
