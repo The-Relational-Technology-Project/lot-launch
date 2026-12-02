@@ -16,14 +16,15 @@ After feedback from Shareable (November 2026), the workbook stopped writing
 anything on a person's behalf. Each section is three numbered steps, about
 three minutes in all, so the whole plan fits in half an hour:
 
-1. **First thoughts.** One box for quick notes. The section's questions sit
-   above it as nudges.
+1. **First thoughts.** Three or four questions, each with its own box for
+   quick notes. Any of them can be left blank.
 2. **Things to consider.** Three or four toolkit passages quoted word for word,
    with links, chosen for those notes. The server checks every quote against
    the toolkit and drops any that is not exact. Each has a one-line note,
    labelled as AI, on why it was picked; the note is not part of the plan.
-3. **Your plan, in your words.** The first thoughts are copied in, so nobody
-   types twice, and the person changes them after reading. Beside it sits
+3. **Your plan, in your words.** The same questions again, with the first
+   thoughts copied in under each, so nobody types twice, and the person
+   changes them after reading. Beside it sits
    "Still to figure out", a notepad only the person writes in. The tool can
    suggest questions the passages raise, and a tap adds one.
 
@@ -39,7 +40,7 @@ uploaded anywhere to make it.
 ## Changing the questions
 
 `sections.json` is the one file that sets what the workbook asks: the project
-fields, the sections, their order, and the nudges in each (the `questions`
+fields, the sections, their order, and the questions in each (the `questions`
 list: keep to three or four short ones). Edit it, push,
 and run `./deploy.sh` so the server reads the same file.
 

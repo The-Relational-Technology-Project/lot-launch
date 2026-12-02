@@ -363,7 +363,8 @@ footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--line);
 .part { margin-top: 38px; }
 .part-head { margin: 0 0 8px; font-size: 1rem; line-height: 1.9; }
 .part-hint { display: block; font-weight: 400; color: var(--soft); font-size: 0.95rem; margin: 0 0 4px; }
-.part .field:first-of-type { margin-top: 14px; }
+.part .field { margin-top: 16px; }
+.part .field textarea { min-height: 78px; }
 .notes { min-height: 120px; }
 
 .passage { background: var(--white); border: 1.5px solid var(--navy); border-radius: 4px; padding: 16px 18px 14px; margin-top: 12px; }
@@ -407,8 +408,6 @@ footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--line);
 .step-head { display: flex; align-items: center; gap: 10px; font-family: var(--serif); font-weight: 500; font-size: 1.4rem; letter-spacing: -0.015em; margin: 0 0 8px; }
 .part.later { opacity: 0.5; }
 .part.later .num { background: transparent; color: var(--navy); border: 1.5px solid var(--navy); }
-.nudges { margin: 4px 0 6px; padding-left: 1.2em; color: var(--soft); font-size: 0.95rem; }
-.nudges li { margin-bottom: 2px; }
 .part-hint.sub { margin-top: 20px; }
 .part-hint strong { color: var(--navy); }
 .three { list-style: none; margin: 26px 0 18px; padding: 0; display: grid; gap: 12px; }
