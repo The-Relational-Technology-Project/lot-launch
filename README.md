@@ -63,8 +63,8 @@ word for word, under those questions. The person sees what was found and
 chooses whether to put it in; boxes they have already written in are left
 alone.
 
-Limits: whole paragraphs only, each under one question; about the first 15
-pages (40,000 characters); scanned PDFs have no text to read; old .doc files
+Limits: whole paragraphs only, each under one question; about the first 40
+pages (110,000 characters); scanned PDFs have no text to read; old .doc files
 are not supported.
 
 ## Changing the questions

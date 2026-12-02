@@ -329,7 +329,7 @@ function uploadCard() {
     const f = u.found;
     body = boxes.length ? `<p><strong>${esc(u.name)}</strong> has something for ${boxes.length} ${boxes.length === 1 ? 'box' : 'boxes'}:</p>
         <ul class="found">${groups.map((g) => `<li>${esc(g.where)} <span>${g.n} ${g.n === 1 ? 'box' : 'boxes'}</span></li>`).join('')}</ul>
-        <p class="hint">${f.placed} of ${f.total} paragraphs answered a question. The rest were left out.${f.truncated ? ' This is a long document, so only the first part of it, about 15 pages, was read.' : ''}${boxes.some((b) => b.full) ? ' Boxes you have already written in will be left as they are.' : ''}</p>
+        <p class="hint">${f.placed} of ${f.total} paragraphs answered a question. The rest were left out.${f.truncated ? ' This is a long document, so only the first part of it, about 40 pages, was read.' : ''}${boxes.some((b) => b.full) ? ' Boxes you have already written in will be left as they are.' : ''}</p>
         <div class="row"><button class="btn small" data-act="upload-apply">Put these in my plan</button><button class="btn quiet small" data-act="upload-clear">Never mind</button></div>`
       : `<p>Nothing in <strong>${esc(u.name)}</strong> plainly answered the workbook's questions, so nothing was filled in.</p><div class="row">${pick('Try another file')}</div>`;
   } else if (u.step === 'done') {
