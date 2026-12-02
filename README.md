@@ -39,6 +39,22 @@ as a Word file, or copied with its headings, quotes and links for pasting into
 Google Docs or Word. The Word file is built in the browser, so the plan is not
 uploaded anywhere to make it.
 
+## Starting from a document
+
+The welcome page takes a PDF, a Word file (.docx) or a text file the team
+already has, such as a grant application. The file is opened in the browser
+(pdf.js for PDFs, loaded from cdnjs only when needed; Word files are unzipped
+with the browser's own tools). Its text goes to the function's `sort` action,
+which numbers the paragraphs and asks the model only which numbers answer
+which question. The function then puts the team's own paragraphs, whole and
+word for word, under those questions. The person sees what was found and
+chooses whether to put it in; boxes they have already written in are left
+alone.
+
+Limits: whole paragraphs only, each under one question; about the first 15
+pages (40,000 characters); scanned PDFs have no text to read; old .doc files
+are not supported.
+
 ## Changing the questions
 
 `sections.json` is the one file that sets what the workbook asks: the project
