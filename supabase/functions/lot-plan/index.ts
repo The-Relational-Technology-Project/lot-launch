@@ -14,8 +14,9 @@
  *       — draft (or redraft, when `current`/`note` are given) one plan section
  *   { action: 'guide', section, project, answers } | { action: 'guide', question }
  *       — what the workbook uses: toolkit passages quoted word for word that
- *         bear on what the person wrote, each with a one-line note on why, and
- *         questions those passages raise. Plain JSON. Every quote is checked
+ *         bear on what the person wrote, each with a short note tying it to
+ *         their own project and place, and questions those passages raise.
+ *         `plan` ([{title, text}]) is what they wrote in other sections. Plain JSON. Every quote is checked
  *         against the toolkit here and dropped if it is not exact. This action
  *         never writes or rewrites any part of the person's plan.
  *   { action: 'ask', question, project? }
@@ -177,13 +178,13 @@ Then, on a new line, write exactly ===META=== followed by one JSON object and no
 
 // ---------- The workbook: point at the toolkit, never rewrite the person ----------
 
-const GUIDE_SYSTEM = `You help a housing developer team find what Shareable's Library of Things Toolkit 2.0 says about the part of their launch plan they are working on. You do not write their plan. You never restate, summarize, correct or improve what they wrote. Your only job is to point: choose the passages from the excerpts that bear most directly on what they wrote, quote them exactly, and note questions those passages raise.
+const GUIDE_SYSTEM = `You help a housing developer team see what Shareable's Library of Things Toolkit 2.0 means for the part of their launch plan they are working on. You do not write their plan, and you never correct, grade or improve what they wrote. You do two things. You choose the passages from the excerpts that bear most directly on this team's situation and quote them exactly. And for each one you write a short note that ties it to their own project, in their own particulars, so it reads as written for them and nobody else.
 
 Return only one JSON object, nothing before or after it:
 {"passages":[{"id":"lot-000","quote":"...","why":"..."}],"questions":[{"q":"...","id":"lot-000"}]}
-- passages: 3 or 4, most useful first, since they have a few minutes for this part of the plan. quote: one to three consecutive sentences copied character for character from that excerpt. Same words, same order, same punctuation. Nothing added, nothing dropped, no ellipses, no brackets. Where the excerpt has a link written as [words](address), write only the words. Choose quotes that make sense on their own. Do not quote the same sentence twice.
-- why: at most 18 words on how this passage connects to what they wrote, or to this part of the plan if they wrote little. Speak to them as "you". No advice of your own and no judgement of their answers.
-- questions: up to 4 short questions that the quoted passages raise and that their answers do not settle yet, such as a permit to check, a safety question, or a cost to price. Give the id of the passage each comes from. Never include something they already answered. An empty list is fine.`;
+- passages: 3 or 4, most useful first, since they have a few minutes for this part of the plan. Choose for this team, not for libraries of things in general: a passage that speaks to a choice they described, to something they left open, or to their building, their residents or their city beats one that would fit any plan. quote: one to three consecutive sentences copied character for character from that excerpt. Same words, same order, same punctuation. Nothing added, nothing dropped, no ellipses, no brackets. Where the excerpt has a link written as [words](address), write only the words. Choose quotes that make sense on their own. Do not quote the same sentence twice.
+- why: two or three sentences, 60 words at most, on what this passage means for their plan. Use their particulars: the building and who lives there, the city, when they want to open, what they wrote for this part and for the rest of their plan. Point to what they said in a few of their own words, do not repeat it at length. Say what the passage gives them to weigh, decide or check, given those particulars. Speak to them as "you", in plain words. Everything in the note comes from the excerpt you quoted or from what they told you. Add no facts of your own about their city, local rules, costs or organizations: where a local fact matters, name it as something to check. No judgement of their answers. If they wrote little, tie the passage to their project details and this part of the plan. For a question they asked, say how the passage answers it for their project.
+- questions: up to 4 short questions that the quoted passages raise and that their answers do not settle yet, such as a permit to check, a safety question, or a cost to price. Word them for this team, naming their building, residents or city where that makes the question sharper. Give the id of the passage each comes from. Never include something they already answered. An empty list is fine.`;
 
 /** Strips what differs between the toolkit's stored text and a faithful quote of it */
 function plain(text: string): string {
@@ -557,12 +558,21 @@ Deno.serve(async (req) => {
         return { q: clip(pair.q, 300), a: clip(pair.a) };
       });
       const said = answers.map((x) => x.a).join(' ');
-      query = [spec.query, spec.query, said, said].join(' ');
+      // What they wrote elsewhere, so the notes can speak to the whole plan
+      const rest = (Array.isArray(body.plan) ? body.plan : []).slice(0, 14).map((x) => {
+        const d = (x ?? {}) as Record<string, unknown>;
+        return { title: clip(d.title, 80), text: clip(d.text, 500) };
+      }).filter((d) => d.title && d.text);
+      // Their own words lead the search; the building description helps find passages for their kind of place
+      const building = clip((body.project as Record<string, unknown> | null)?.building, 600);
+      query = [spec.query, spec.query, said, said, said, building].join(' ');
+      excerptLimit = [10, 5200];
       userText = [
         `THEIR PROJECT\n${projectBlock(body.project)}`,
+        rest.length ? `THE REST OF THEIR PLAN SO FAR (for context only; choose passages for the part they are on)\n${rest.map((d) => `${d.title}: ${d.text}`).join('\n')}` : '',
         `THE PART OF THE PLAN THEY ARE ON: ${spec.title}\n${spec.brief}`,
         `WHAT THEY WROTE\n${answers.map((x) => `Q: ${x.q}\nA: ${x.a || '(left blank)'}`).join('\n\n')}`,
-      ].join('\n\n');
+      ].filter(Boolean).join('\n\n');
     }
   } else if (action === 'flyer') {
     spec = SECTIONS.residents;
@@ -632,7 +642,7 @@ Deno.serve(async (req) => {
       // Word for word or not at all
       if (!chunk || quote.length < 20 || !plain(chunk.text).includes(quote)) { dropped += 1; continue; }
       if (passages.some((x) => x.quote === quote)) continue;
-      passages.push({ id: chunk.id, quote, why: clip(p.why, 200), heading: chunk.heading, section: chunk.section, chapter: chunk.chapter, url: chunk.url });
+      passages.push({ id: chunk.id, quote, why: clip(p.why, 600), heading: chunk.heading, section: chunk.section, chapter: chunk.chapter, url: chunk.url });
     }
     if (dropped) console.warn(`lot-plan guide dropped ${dropped} quote(s) that were not word for word`);
     const kept = new Set(passages.map((x) => x.id));

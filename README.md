@@ -20,8 +20,10 @@ three minutes in all, so the whole plan fits in half an hour:
    quick notes. Any of them can be left blank.
 2. **Things to consider.** Three or four toolkit passages quoted word for word,
    with links, chosen for those notes. The server checks every quote against
-   the toolkit and drops any that is not exact. Each has a one-line note,
-   labelled as AI, on why it was picked; the note is not part of the plan.
+   the toolkit and drops any that is not exact. Each opens with a short note,
+   labelled as AI, on what the passage could mean for this team's building,
+   city and plan (it also sees what they wrote in other sections); the note
+   is not part of the plan.
 3. **Your plan, in your words.** The same questions again, with the first
    thoughts copied in under each, so nobody types twice, and the person
    changes them after reading. Beside it sits

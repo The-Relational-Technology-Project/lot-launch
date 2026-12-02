@@ -145,7 +145,9 @@ async function look(id) {
   render();
   document.getElementById('toolkit-part')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   try {
-    const data = await call({ action: 'guide', section: id, project: state.project, answers: spec.questions.map((q, i) => ({ q, a: String(sec.first[i] || '') })) });
+    // What they wrote in other sections goes along, so the notes can speak to their whole plan
+    const plan = SECTIONS.filter((s) => s.id !== id).map((s) => ({ title: s.title, text: answers(s, state.sections[s.id]).map((x) => x.a).join(' ') })).filter((x) => x.text.trim());
+    const data = await call({ action: 'guide', section: id, project: state.project, plan, answers: spec.questions.map((q, i) => ({ q, a: String(sec.first[i] || '') })) });
     // A passage the person already unticked stays unticked if it comes back
     const dropped = new Set(sec.passages.filter((p) => !p.keep).map((p) => p.quote));
     sec.passages = (data.passages || []).map((p) => ({ ...p, keep: !dropped.has(p.quote) }));
@@ -330,7 +332,7 @@ function footer() {
   return `<footer>
     An experiment by the Relational Tech Project, built on the <a href="${TOOLKIT}" target="_blank" rel="noopener">Library of Things Toolkit 2.0</a> by Shareable (CC BY-NC-ND 4.0). It is not the toolkit itself.
     Check anything about insurance, legal or money with your own advisors.
-    <span class="no-print">What you write stays in this browser. It is sent to an AI model only to find toolkit passages that fit. The AI never writes or changes your plan.</span>
+    <span class="no-print">What you write stays in this browser. It is sent to an AI model only to find toolkit passages that fit and to note how they connect to your project. The AI never writes or changes your plan.</span>
   </footer>`;
 }
 
@@ -341,7 +343,7 @@ function aiCard() {
       <ul>
         <li><strong>You write the plan.</strong> Your words and your open questions go into the final plan exactly as you typed them.</li>
         <li><strong>The toolkit speaks for itself.</strong> Passages are quoted word for word from Shareable's toolkit, with a link to the page they came from.</li>
-        <li><strong>AI only points.</strong> It reads what you wrote to pick which toolkit passages to show, adds a one-line note on why, and suggests questions you might add. Each of those is labelled.</li>
+        <li><strong>AI connects the two.</strong> It reads what you wrote to pick which toolkit passages to show, writes a short note on what each could mean for your building and your plan, and suggests questions you might add. Each of those is labelled, and none of it goes into your plan unless you add it.</li>
       </ul>
     </div>
   </div>`;
@@ -365,7 +367,7 @@ function viewWelcome() {
     </div>
     <ol class="three">
       <li><span class="num">1</span><div><strong>First thoughts.</strong> A minute of quick notes or gut feel.</div></li>
-      <li><span class="num">2</span><div><strong>Things to consider.</strong> A few passages from the toolkit, word for word, picked for your notes.</div></li>
+      <li><span class="num">2</span><div><strong>Things to consider.</strong> A few passages from the toolkit, word for word, each tied to your building and what you wrote.</div></li>
       <li><span class="num">3</span><div><strong>Your plan, in your words.</strong> Your notes come with you. Change them after reading, and list what is still open.</div></li>
     </ol>
     <p class="lede">${SECTIONS.length} sections, about 3 minutes each. Skip what you cannot answer yet. Your work is saved in this browser, so you can stop and come back.</p>
@@ -399,10 +401,11 @@ function viewProject() {
 
 function passageHtml(p, i, withKeep) {
   return `<div class="passage${withKeep && !p.keep ? ' off' : ''}">
+    ${p.why ? `<p class="for-you"><span class="ai-tag">For your plan · AI note</span>${esc(p.why)}</p>` : ''}
+    <div class="from-toolkit">From the toolkit, word for word</div>
     <blockquote>${esc(p.quote)}</blockquote>
     <div class="source">${sourceLine(p)}</div>
-    ${p.why ? `<p class="ai-note"><span class="ai-tag">AI note</span> ${esc(p.why)}</p>` : ''}
-    ${withKeep ? `<label class="keep"><input type="checkbox" data-keep="${i}" ${p.keep ? 'checked' : ''}> Keep in my plan</label>` : ''}
+    ${withKeep ? `<label class="keep"><input type="checkbox" data-keep="${i}" ${p.keep ? 'checked' : ''}> Keep this passage in my plan</label>` : ''}
   </div>`;
 }
 
@@ -416,10 +419,10 @@ function viewSection(spec) {
 
   let consider;
   if (busy) consider = `<div class="writing"><span class="pulse"></span>Looking through the toolkit for passages that fit your notes</div>`;
-  else if (!sec.looked) consider = `<p class="part-hint">A few passages from Shareable's toolkit, word for word, picked for what you jotted down.</p>`;
+  else if (!sec.looked) consider = `<p class="part-hint">A few passages from Shareable's toolkit, word for word, each with a note on what it could mean for your building and your plan.</p>`;
   else if (!sec.passages.length) consider = `<p class="part-hint">Nothing in the toolkit matched closely. You can add a little more in step 1 and look again, or carry on.</p>
       <div class="row"><button class="btn dark small" data-act="look">Look again</button></div>`;
-  else consider = `<p class="part-hint">Word for word from Shareable's toolkit, picked for your notes. Read them, then write your plan below. Untick any you do not want kept in your plan.</p>
+  else consider = `<p class="part-hint">Picked for what you wrote. Each note is written by AI from your project and the passage under it, and stays out of your plan. The passages are Shareable's words, and the ones you keep ticked go into your plan.</p>
       ${sec.passages.map((p, i) => passageHtml(p, i, true)).join('')}`;
 
   const suggestions = sec.suggestions.length ? `<div class="suggest">
