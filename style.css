@@ -368,7 +368,7 @@ footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--line);
 .notes { min-height: 120px; }
 
 .passage { background: var(--white); border: 1.5px solid var(--navy); border-radius: 4px; padding: 16px 18px 14px; margin-top: 12px; }
-.passage.off { opacity: 0.55; border-style: dashed; }
+.passage.kept { border-width: 2.5px; background: var(--blue-wash); }
 .passage blockquote { margin: 0; font-family: var(--serif); font-size: 1.12rem; line-height: 1.5; quotes: "\201C" "\201D"; overflow-wrap: anywhere; }
 .passage blockquote::before { content: open-quote; }
 .passage blockquote::after { content: close-quote; }

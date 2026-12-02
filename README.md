@@ -23,7 +23,8 @@ and the welcome page tells people to expect at least an hour for the whole plan:
    checks every quote against the toolkit and drops any that is not exact.
    Each opens with a short note, labelled as AI, on what the passage could
    mean for this team's building, city and plan (it also sees what they wrote
-   in other sections); the note is not part of the plan. The person then goes
+   in other sections); the note is not part of the plan. A passage goes
+   into the plan only if the person ticks it. The person then goes
    back to the same boxes to refine what they wrote. There is no second set
    of boxes.
 3. **Still to figure out.** A notepad only the person writes in. The tool can
