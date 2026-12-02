@@ -87,7 +87,7 @@ function save() {
 }
 
 // Not saved: what is happening right now
-const live = { busy: null, error: null, navOpen: false, ask: { open: false, q: '', passages: null, busy: false, error: null } };
+const live = { busy: null, error: null, navOpen: false, upload: { step: 'idle', name: '', found: null, error: null, note: '' }, ask: { open: false, q: '', passages: null, busy: false, error: null } };
 
 // ---------- Small helpers ----------
 
@@ -174,6 +174,168 @@ async function ask() {
   }
   a.busy = false;
   renderAsk();
+}
+
+// ---------- Upload: read a document here, have its paragraphs sorted under the questions ----------
+
+// Loaded only when someone picks a PDF. The hash pins the exact file.
+const PDF_LIB = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+const PDF_LIB_HASH = 'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e';
+const PDF_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+let pdfLib;
+
+function loadPdfLib() {
+  pdfLib ??= new Promise((resolve, reject) => {
+    const el = Object.assign(document.createElement('script'), { src: PDF_LIB, integrity: PDF_LIB_HASH, crossOrigin: 'anonymous' });
+    el.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDF_WORKER; resolve(window.pdfjsLib); };
+    el.onerror = () => { pdfLib = undefined; reject(new Error('The PDF reader could not load. Check your connection and try again.')); };
+    document.head.appendChild(el);
+  });
+  return pdfLib;
+}
+
+/** A PDF's text as paragraphs: lines are rebuilt from positions, and a wide gap starts a new paragraph */
+async function pdfParagraphs(file) {
+  const lib = await loadPdfLib();
+  const doc = await lib.getDocument({ data: await file.arrayBuffer() }).promise;
+  const paras = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    const content = await (await doc.getPage(n)).getTextContent();
+    const rows = [];
+    let row = null;
+    for (const it of content.items) {
+      if (typeof it.str !== 'string') continue;
+      const y = it.transform[5];
+      if (!row || Math.abs(y - row.y) > 2) { row = { y, h: 0, text: '' }; rows.push(row); }
+      row.text += it.str;
+      row.h = Math.max(row.h, it.height || 0);
+    }
+    let para = '';
+    let last = null;
+    for (const r of rows) {
+      const text = r.text.replace(/\s+/g, ' ').trim();
+      if (!text) continue;
+      const gap = last ? last.y - r.y : 0;
+      // Going back up the page (a new column) or a gap wider than a line and a half
+      if (para && (gap < 0 || gap > 1.6 * (Math.max(r.h, last.h) || 12))) { paras.push(para); para = ''; }
+      para += (para ? ' ' : '') + text;
+      last = r;
+    }
+    if (para) paras.push(para);
+  }
+  return paras;
+}
+
+/** One file out of a zip (a .docx is a zip), using the browser's own inflate */
+async function unzip(buf, name) {
+  const v = new DataView(buf);
+  let end = buf.byteLength - 22;
+  while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) throw new Error('not a zip');
+  const dec = new TextDecoder();
+  let at = v.getUint32(end + 16, true);
+  for (let i = v.getUint16(end + 10, true); i > 0 && v.getUint32(at, true) === 0x02014b50; i--) {
+    const nameLen = v.getUint16(at + 28, true);
+    if (dec.decode(new Uint8Array(buf, at + 46, nameLen)) === name) {
+      const local = v.getUint32(at + 42, true);
+      const start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
+      const bytes = new Uint8Array(buf, start, v.getUint32(at + 20, true));
+      if (v.getUint16(at + 10, true) === 0) return dec.decode(bytes);
+      return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    }
+    at += 46 + nameLen + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
+  }
+  throw new Error('missing ' + name);
+}
+
+async function docxParagraphs(file) {
+  const xml = new DOMParser().parseFromString(await unzip(await file.arrayBuffer(), 'word/document.xml'), 'application/xml');
+  const paras = [];
+  for (const p of xml.getElementsByTagName('w:p')) {
+    let text = '';
+    for (const el of p.getElementsByTagName('*')) {
+      if (el.tagName === 'w:t') text += el.textContent;
+      else if (el.tagName === 'w:tab') text += ' ';
+      else if (el.tagName === 'w:br' || el.tagName === 'w:cr') text += '\n';
+    }
+    if (text.trim()) paras.push(text.trim());
+  }
+  return paras;
+}
+
+async function readUpload(file) {
+  const u = live.upload;
+  if (!file || u.step === 'reading' || u.step === 'sorting') return;
+  Object.assign(u, { step: 'reading', name: file.name, found: null, error: null, note: '' });
+  render();
+  try {
+    const kind = file.name.toLowerCase().split('.').pop();
+    if (file.size > 20 * 1024 * 1024) throw new Error('That file is over 20 MB. Try a smaller one, or save just the pages you need.');
+    let paras;
+    if (kind === 'pdf') paras = await pdfParagraphs(file).catch((err) => { throw new Error(/could not load/.test(err.message) ? err.message : 'That PDF could not be read. If it has a password, remove it and try again.'); });
+    else if (kind === 'docx') paras = await docxParagraphs(file).catch(() => { throw new Error('That Word file could not be read. Try saving it again as .docx, or as a PDF.'); });
+    else if (kind === 'txt' || kind === 'md') paras = (await file.text()).split(/\n\s*\n/);
+    else throw new Error(kind === 'doc' ? 'Older .doc files cannot be read here. Open it in Word and save it as .docx or as a PDF.' : 'Choose a PDF, a Word file (.docx) or a text file.');
+    const text = paras.join('\n\n').slice(0, 400000);
+    if (text.trim().length < 200) throw new Error(kind === 'pdf' ? 'No text could be read from that PDF. It may be a scan, which is a picture of a page with no text in it.' : 'There was not enough text in that file to work with.');
+    u.step = 'sorting';
+    render();
+    u.found = await call({ action: 'sort', text });
+    u.step = 'ready';
+  } catch (err) {
+    u.step = 'error'; u.error = err.message;
+  }
+  render();
+}
+
+/** Boxes the upload has text for, and whether the person already wrote in each */
+function uploadBoxes() {
+  const f = live.upload.found;
+  const out = [];
+  for (const field of PROJECT_FIELDS) if (String(f.project?.[field.key] || '').trim()) out.push({ where: 'About your project', text: f.project[field.key], full: Boolean(String(state.project[field.key] || '').trim()), put: () => { state.project[field.key] = f.project[field.key]; } });
+  for (const s of SECTIONS) (f.sections?.[s.id] || []).forEach((text, i) => {
+    if (i >= s.questions.length || !String(text || '').trim()) return;
+    const sec = state.sections[s.id];
+    out.push({ where: s.title, text, full: Boolean(String(sec.first[i] || '').trim()), put: () => { sec.first[i] = text; } });
+  });
+  return out;
+}
+
+function applyUpload() {
+  const boxes = uploadBoxes();
+  const free = boxes.filter((b) => !b.full);
+  for (const b of free) b.put();
+  const kept = boxes.length - free.length;
+  live.upload.note = `${free.length} ${free.length === 1 ? 'box' : 'boxes'} filled in with your own words.${kept ? ` ${kept} left alone because you had already written there.` : ''} Read them over as you go: they are yours to change.`;
+  live.upload.step = 'done';
+  save();
+  render();
+}
+
+function uploadCard() {
+  const u = live.upload;
+  const pick = (label) => `<label class="btn dark small pick"><input type="file" data-upload accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain">${label}</label>`;
+  let body;
+  if (u.step === 'reading' || u.step === 'sorting') {
+    body = `<div class="writing" role="status"><span class="pulse"></span>${u.step === 'reading' ? `Reading ${esc(u.name)}` : 'Finding which questions your paragraphs answer. This can take half a minute'}</div>`;
+  } else if (u.step === 'ready') {
+    const boxes = uploadBoxes();
+    const groups = [...new Set(boxes.map((b) => b.where))].map((where) => ({ where, n: boxes.filter((b) => b.where === where).length }));
+    const f = u.found;
+    body = boxes.length ? `<p><strong>${esc(u.name)}</strong> has something for ${boxes.length} ${boxes.length === 1 ? 'box' : 'boxes'}:</p>
+        <ul class="found">${groups.map((g) => `<li>${esc(g.where)} <span>${g.n} ${g.n === 1 ? 'box' : 'boxes'}</span></li>`).join('')}</ul>
+        <p class="hint">${f.placed} of ${f.total} paragraphs answered a question. The rest were left out.${f.truncated ? ' This is a long document, so only the first part of it, about 15 pages, was read.' : ''}${boxes.some((b) => b.full) ? ' Boxes you have already written in will be left as they are.' : ''}</p>
+        <div class="row"><button class="btn small" data-act="upload-apply">Put these in my plan</button><button class="btn quiet small" data-act="upload-clear">Never mind</button></div>`
+      : `<p>Nothing in <strong>${esc(u.name)}</strong> plainly answered the workbook's questions, so nothing was filled in.</p><div class="row">${pick('Try another file')}</div>`;
+  } else if (u.step === 'done') {
+    body = `<p>${esc(u.note)}</p><div class="row"><button class="btn small" data-go="project">Start with your project</button>${pick('Add another file')}</div>`;
+  } else {
+    body = `<p>Upload a grant application, your notes or a draft plan. AI reads it and puts your own paragraphs under the questions they answer, word for word, so you do not have to copy and paste. It does not reword anything, and every box is yours to change.</p>
+      ${u.error ? `<div class="error" role="alert">${esc(u.error)}</div>` : ''}
+      <div class="row">${pick('Choose a PDF or Word file')}</div>
+      <p class="hint">The file is opened in your browser. Its text is sent to an AI model to be sorted, and is not kept afterwards.</p>`;
+  }
+  return `<div class="card upload"><h3>Already have something written?</h3>${body}</div>`;
 }
 
 /**
@@ -343,6 +505,7 @@ function aiCard() {
       <ul>
         <li><strong>You write the plan.</strong> Your words and your open questions go into the final plan exactly as you typed them.</li>
         <li><strong>The toolkit speaks for itself.</strong> Passages are quoted word for word from Shareable's toolkit, with a link to the page they came from.</li>
+        <li><strong>If you upload a document,</strong> AI sorts your own paragraphs under the questions they answer. It moves them whole and does not reword them.</li>
         <li><strong>AI connects the two.</strong> It reads what you wrote to pick which toolkit passages to show, writes a short note on what each could mean for your building and your plan, and suggests questions you might add. Each of those is labelled, and none of it goes into your plan unless you add it.</li>
       </ul>
     </div>
@@ -372,6 +535,7 @@ function viewWelcome() {
     </ol>
     <p class="lede">Feel free to pause and come back. Your work is saved in this browser.<a class="fn-mark" href="#saved-note" aria-label="How saving works">*</a> You'll get out of this what you put in. Feel free to spend time with the questions and add detail. You deserve a great launch plan.</p>
     <p class="lede">${SECTIONS.length} sections. Skip what you cannot answer yet.</p>
+    ${uploadCard()}
     ${aiCard()}
     ${begun ? '<div class="row"><button class="btn quiet" data-act="reset">Start over</button></div>' : ''}
     <p class="footnote" id="saved-note">* How saving works: what you write is kept on this device, inside this browser. There is no account and nothing to log in to. Close the window, come back to this address in the same browser, and your work will be here. It will not be there on another device or in a different browser, in a private or incognito window, or after you clear your browsing data. Before a long break, you can download what you have as a Word file from "Your launch plan".</p>
@@ -595,6 +759,7 @@ document.addEventListener('input', (e) => {
 
 document.addEventListener('change', (e) => {
   const t = e.target;
+  if (t.dataset.upload !== undefined) { readUpload(t.files[0]); return; }
   if (t.dataset.keep === undefined) return;
   const sec = state.sections[state.view];
   sec.passages[Number(t.dataset.keep)].keep = t.checked;
@@ -630,6 +795,8 @@ document.addEventListener('click', async (e) => {
     case 'reset':
       if (confirm('Start over? This clears everything you wrote from this browser.')) { state = blank(); live.ask = { open: false, q: '', passages: null, busy: false, error: null }; save(); go('welcome'); }
       break;
+    case 'upload-apply': applyUpload(); break;
+    case 'upload-clear': live.upload = { step: 'idle', name: '', found: null, error: null, note: '' }; render(); break;
     case 'print': window.print(); break;
     case 'copy': {
       // Rich text for a paste that keeps headings, quotes and links; plain text rides along for anything else
