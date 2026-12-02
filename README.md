@@ -31,9 +31,20 @@ and the welcome page tells people to expect at least an hour for the whole plan:
 
 "Looks good, next" at the foot of the section moves on.
 
-The final plan is the person's own answers, the passages they kept and their
-open questions, section by section. No sentence in it is
-written by AI. Every page carries an "experiment" label.
+The plan page is meant to read like a plan, with a one-page overview first:
+
+1. **Action guide.** Steps on a timeline, from now through the first months
+   after opening. This is the one thing AI writes for the team: the
+   function's `actions` action drafts it only from what they wrote (answers,
+   open questions, kept passages), it is labelled as an AI draft, and every
+   step can be edited, reordered or deleted. The page says when the answers
+   have changed since it was drafted.
+2. **Still to figure out.** Every open question from every section, as a
+   checklist.
+3. **Appendix.** What they wrote in each section, exactly as written, with
+   the toolkit passages they kept. It starts on a new page in print and Word.
+
+Every page carries an "experiment" label.
 
 The plan can be saved as a PDF (through the browser's print dialog), downloaded
 as a Word file, or copied with its headings, quotes and links for pasting into

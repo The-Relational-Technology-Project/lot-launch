@@ -422,6 +422,31 @@ footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--line);
 .pick:focus-within { box-shadow: 0 0 0 3px var(--blue); }
 .found { margin: 0 0 10px; padding-left: 1.2em; }
 .found span { color: var(--soft); font-size: 0.9rem; }
+.plan-facts { display: flex; flex-wrap: wrap; gap: 4px 26px; margin: 10px 0 0; font-size: 1.02rem; }
+.plan-facts small { display: block; color: var(--soft); font-size: 0.74rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.plan-part { margin-top: 40px; }
+.plan-part > h2 { font-size: 1.7rem; padding-bottom: 8px; border-bottom: 2px solid var(--navy); margin-bottom: 14px; }
+.plan-part .plan-section { margin-top: 28px; }
+.plan-part .plan-section > h3 { font-family: var(--serif); font-weight: 500; font-size: 1.3rem; margin: 0 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.timeline { list-style: none; margin: 0; padding: 0; }
+.timeline > li { display: grid; grid-template-columns: 190px 1fr; gap: 6px 22px; padding: 14px 0; border-bottom: 1px solid var(--line); break-inside: avoid; }
+.timeline .when { font-weight: 700; color: var(--navy); line-height: 1.35; }
+.todo { list-style: none; margin: 0; padding: 0; }
+.todo li { position: relative; padding-left: 28px; margin-bottom: 7px; line-height: 1.45; overflow-wrap: anywhere; }
+.todo li::before { content: ""; position: absolute; left: 0; top: 0.22em; width: 15px; height: 15px; border: 1.5px solid var(--navy); border-radius: 3px; background: var(--white); }
+.todo .from { color: var(--soft); font-size: 0.86rem; white-space: nowrap; }
+.made { margin: 12px 0 0; font-size: 0.88rem; color: var(--soft); }
+.plan-part input[type=text] { font-weight: 700; }
+@media (max-width: 700px) { .timeline > li { grid-template-columns: 1fr; } }
+@media print {
+  .plan .plan-part { margin-top: 20px; }
+  .plan .plan-part > h2 { font-size: 15pt; margin-bottom: 6px; padding-bottom: 4px; break-after: avoid; }
+  .plan h1 { font-size: 22pt; margin: 0; }
+  .timeline > li { grid-template-columns: 150px 1fr; padding: 6px 0; }
+  .todo li { margin-bottom: 3px; font-size: 10.5pt; }
+  .timeline .when { font-size: 10.5pt; }
+  .plan-part.appendix { break-before: page; }
+}
 .row.next { margin-top: 34px; padding-top: 24px; border-top: 1.5px solid var(--line); }
 .fn-mark { text-decoration: none; font-weight: 700; padding: 0 2px; }
 .footnote { margin: 26px 0 0; font-size: 0.88rem; line-height: 1.5; color: var(--soft); }
