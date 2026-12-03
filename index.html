@@ -68,7 +68,8 @@ function blank() {
   const sections = {};
   for (const s of SECTIONS) sections[s.id] = blankSection();
   // guide: the action guide on the plan page, drafted from their answers and theirs to edit
-  return { view: 'welcome', project: {}, sections, guide: null };
+  // ticks: what they have checked off on the plan page, by the words of the step or question
+  return { view: 'welcome', project: {}, sections, guide: null, ticks: {} };
 }
 
 let state;
@@ -80,6 +81,7 @@ function load() {
     if (saved && saved.sections) {
       state = { ...state, ...saved, sections: state.sections };
       if (!state.guide || !Array.isArray(state.guide.phases)) state.guide = null;
+      if (!state.ticks || typeof state.ticks !== 'object') state.ticks = {};
       for (const s of SECTIONS) if (saved.sections[s.id]) state.sections[s.id] = { ...blankSection(), ...upgrade(saved.sections[s.id]) };
       return;
     }
@@ -384,6 +386,29 @@ async function buildGuide() {
   render();
 }
 
+// ---------- Checking things off on the plan page ----------
+
+const stepKey = (text) => `g:${text}`;
+const openKey = (o) => `o:${o.from}:${o.text}`;
+const ticked = (key) => Boolean(state.ticks[key]);
+
+function tickItem(key, html) {
+  return `<li class="${ticked(key) ? 'done' : ''}"><label><input type="checkbox" data-tick="${esc(key)}" ${ticked(key) ? 'checked' : ''}><span>${html}</span></label></li>`;
+}
+
+/** The count under a checklist, with a word of encouragement when something was just checked */
+function tallyHtml(kind, cheer = '') {
+  const keys = kind === 'g' ? guidePhases().flatMap((ph) => ph.steps.map(stepKey)) : openQuestions().map(openKey);
+  const done = keys.filter(ticked).length;
+  if (!keys.length) return '';
+  const all = done === keys.length;
+  const count = kind === 'g' ? `${done} of ${keys.length} steps done` : `${done} of ${keys.length} figured out`;
+  return `<span class="bar"><i style="width:${(done / keys.length) * 100}%"></i></span><span>${count}</span>${cheer || all ? `<strong class="cheer">${esc(all ? (kind === 'g' ? 'Every step done. You did it.' : 'Nothing left open. Well done.') : cheer)}</strong>` : ''}`;
+}
+
+const CHEERS = ['Nice.', 'One down.', 'That is progress.', 'Onward.', 'Good work.'];
+let cheerAt = 0;
+
 /** Every open question, with the section it came from */
 function openQuestions() {
   const out = [];
@@ -403,10 +428,10 @@ function planBlocks() {
   const phases = guidePhases();
   if (phases.length) {
     out.push({ t: 'part', text: 'Action guide' });
-    for (const ph of phases) { out.push({ t: 'phase', text: ph.when }); for (const step of ph.steps) out.push({ t: 'step', text: step }); }
+    for (const ph of phases) { out.push({ t: 'phase', text: ph.when }); for (const step of ph.steps) out.push({ t: 'step', text: step, done: ticked(stepKey(step)) }); }
   }
   const open = openQuestions();
-  if (open.length) out.push({ t: 'part', text: 'Still to figure out' }, ...open.map((o) => ({ t: 'step', text: o.text, from: o.from })));
+  if (open.length) out.push({ t: 'part', text: 'Still to figure out' }, ...open.map((o) => ({ t: 'step', text: o.text, from: o.from, done: ticked(openKey(o)) })));
   out.push({ t: 'part', text: 'Appendix: what we wrote in each section', newPage: true });
   for (const f of PROJECT_FIELDS) if (!f.short && String(p[f.key] || '').trim()) out.push({ t: 'label', text: f.label }, { t: 'own', text: p[f.key] });
   for (const s of SECTIONS) {
@@ -441,7 +466,7 @@ function planHtml() {
       case 'label': case 'phase': return `<p><b>${esc(b.text)}</b></p>`;
       case 'own': return `<p>${own(b.text)}</p>`;
       case 'quote': return `<blockquote><p><i>“${esc(b.text)}”</i></p><p>Source: <a href="${esc(b.url)}">${esc(b.source)}</a></p></blockquote>`;
-      case 'step': return `<ul><li>☐ ${esc(withFrom(b))}</li></ul>`;
+      case 'step': return `<p>${b.done ? '☑' : '☐'} ${esc(withFrom(b))}</p>`;
       case 'li': return `<ul><li>${esc(withFrom(b))}</li></ul>`;
       default: return `<p><small>${esc(b.text)} <a href="${esc(b.url)}">${esc(b.source)}</a></small></p>`;
     }
@@ -460,7 +485,7 @@ function planMarkdown() {
       case 'phase': return `\n**${b.text}**\n`;
       case 'own': return `${b.text}\n`;
       case 'quote': return `> ${b.text}\n\nSource: ${b.source}, ${b.url}\n`;
-      case 'step': return `- [ ] ${withFrom(b)}`;
+      case 'step': return `- [${b.done ? 'x' : ' '}] ${withFrom(b)}`;
       case 'li': return `- ${withFrom(b)}`;
       default: return `\n${b.text} ${b.url}`;
     }
@@ -519,7 +544,7 @@ function planDocx() {
       case 'h2': return para('Heading3', run(b.text));
       case 'label': return para('Label', run(b.text));
       case 'phase': return para('Phase', run(b.text));
-      case 'step': return para('Bullet', run(`☐\t${withFrom(b)}`));
+      case 'step': return para('Bullet', `<w:sdt><w:sdtPr><w14:checkbox><w14:checked w14:val="${b.done ? 1 : 0}"/><w14:checkedState w14:val="2612" w14:font="MS Gothic"/><w14:uncheckedState w14:val="2610" w14:font="MS Gothic"/></w14:checkbox></w:sdtPr><w:sdtContent><w:r><w:rPr><w:rFonts w:ascii="MS Gothic" w:eastAsia="MS Gothic" w:hAnsi="MS Gothic" w:hint="eastAsia"/></w:rPr><w:t>${b.done ? '☒' : '☐'}</w:t></w:r></w:sdtContent></w:sdt>` + run(`\t${withFrom(b)}`));
       case 'own': return para('Normal', run(b.text));
       case 'quote': return para('Quote', run(`“${b.text}”`)) + para('Source', run('Source: ') + link(b.source, b.url));
       case 'li': return para('Bullet', run(`•\t${withFrom(b)}`));
@@ -546,7 +571,7 @@ function planDocx() {
   return zip([
     ['[Content_Types].xml', `${head}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`],
     ['_rels/.rels', `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="word/document.xml"/></Relationships>`],
-    ['word/document.xml', `${head}<w:document ${W} xmlns:r="${R}"><w:body>${body}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`],
+    ['word/document.xml', `${head}<w:document ${W} xmlns:r="${R}" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="w14"><w:body>${body}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`],
     ['word/styles.xml', styles],
     ['word/_rels/document.xml.rels', `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/styles" Target="styles.xml"/>${links.map((url, i) => `<Relationship Id="rLink${i + 1}" Type="${R}/hyperlink" Target="${x(url)}" TargetMode="External"/>`).join('')}</Relationships>`],
   ]);
@@ -717,7 +742,8 @@ function guideHtml() {
       </div>`).join('')}
       <div class="row"><button class="btn small" data-act="guide-done">Done editing</button><button class="btn quiet small" data-act="guide-add">Add a time period</button></div>`;
   const behind = state.guide.sig !== guideSig();
-  return `<ol class="timeline">${phases.map((ph) => `<li><div class="when">${esc(ph.when)}</div><ul class="todo">${ph.steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></li>`).join('')}</ol>
+  return `<ol class="timeline">${phases.map((ph) => `<li class="${ph.steps.every((x) => ticked(stepKey(x))) ? 'complete' : ''}"><div class="when">${esc(ph.when)}</div><ul class="todo">${ph.steps.map((x) => tickItem(stepKey(x), esc(x))).join('')}</ul></li>`).join('')}</ol>
+    <p class="tally" data-tally="g" aria-live="polite">${tallyHtml('g')}</p>
     <p class="made"><span class="ai-tag">AI draft</span>${state.guide.edited ? 'Drafted by AI from your answers, then edited by you.' : 'Drafted by AI from your answers. Edit any step so it says what you mean.'}</p>
     ${behind ? '<p class="hint no-print">Your answers have changed since this was drafted.</p>' : ''}
     ${error}
@@ -759,7 +785,8 @@ function viewPlan() {
     ${open.length ? `<section class="plan-part">
       <h2>Still to figure out</h2>
       <p class="part-hint no-print">Your own list, gathered from every section. Bring it to your team, your residents, or your next 1:1 with Shareable.</p>
-      <ul class="todo">${open.map((o) => `<li>${esc(o.text)} <span class="from">${esc(o.from)}</span></li>`).join('')}</ul>
+      <ul class="todo">${open.map((o) => tickItem(openKey(o), `${esc(o.text)} <span class="from">${esc(o.from)}</span>`)).join('')}</ul>
+      <p class="tally" data-tally="o" aria-live="polite">${tallyHtml('o')}</p>
     </section>` : ''}
 
     <section class="plan-part appendix">
@@ -853,6 +880,21 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => {
   const t = e.target;
   if (t.dataset.upload !== undefined) { readUpload(t.files[0]); return; }
+  if (t.dataset.tick !== undefined) {
+    const key = t.dataset.tick;
+    if (t.checked) state.ticks[key] = true; else delete state.ticks[key];
+    save();
+    const li = t.closest('li');
+    li.classList.toggle('done', t.checked);
+    li.classList.remove('pop');
+    if (t.checked) { void li.offsetWidth; li.classList.add('pop'); }
+    // A finished stretch of the timeline gets its own mark
+    const phase = t.closest('.timeline > li');
+    const phaseDone = Boolean(phase) && [...phase.querySelectorAll('[data-tick]')].every((x) => x.checked);
+    if (phase) phase.classList.toggle('complete', phaseDone);
+    document.querySelector(`[data-tally="${key[0]}"]`).innerHTML = tallyHtml(key[0], !t.checked ? '' : phaseDone ? 'That whole stretch is done.' : CHEERS[cheerAt++ % CHEERS.length]);
+    return;
+  }
   if (t.dataset.keep === undefined) return;
   const sec = state.sections[state.view];
   sec.passages[Number(t.dataset.keep)].keep = t.checked;
