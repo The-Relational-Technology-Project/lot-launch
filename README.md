@@ -68,6 +68,20 @@ Limits: whole paragraphs only, each under one question; about the first 40
 pages (110,000 characters); scanned PDFs have no text to read; old .doc files
 are not supported.
 
+## Working as a team
+
+The welcome page can hand out every question as a document: a Word download,
+or a copy to paste into Google Docs. Anything already written in the
+workbook comes along under its question. A team answers together, downloads
+the document as a Word file (or PDF), and uploads it on the welcome page.
+
+The page recognises that document by its questions, which it finds in order,
+each at the start of a line. Each answer is the text between one question
+and the next, so it goes back under its own question exactly. No AI is used
+and nothing is sent anywhere. Because a team's document is the latest word,
+it replaces what is in a box by default; the person can untick that. Any
+other document goes through the AI sort described above.
+
 ## Changing the questions
 
 `sections.json` is the one file that sets what the workbook asks: the project
