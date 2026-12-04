@@ -64,6 +64,8 @@
  */
 
 import toolkit from './toolkit.json' with { type: 'json' };
+// Transcripts of Shareable's LoT Co-Lab sessions (build-sessions.py). Summarized, never quoted.
+import sessions from './sessions.json' with { type: 'json' };
 import config from './sections.json' with { type: 'json' };
 
 const MODEL = Deno.env.get('LOT_PLAN_MODEL') ?? Deno.env.get('COMMUNITY_APP_MODEL') ?? 'claude-opus-5-5';
@@ -195,6 +197,13 @@ Return only one JSON object, nothing before or after it:
 {"passages":[{"id":"lot-000","quote":"...","why":"..."}]}
 - passages: 3 or 4, most useful first. Choose for this team, not for libraries of things in general: a passage that speaks to a choice they described, to something they left open, or to their place and the people it serves beats one that would fit any plan. quote: one to three consecutive sentences copied character for character from that excerpt. Same words, same order, same punctuation. Nothing added, nothing dropped, no ellipses, no brackets. Where the excerpt has a link written as [words](address), write only the words. Choose quotes that make sense on their own. Do not quote the same sentence twice.
 - why: two or three sentences, 60 words at most, on what this passage means for their plan. Use their particulars: where the library will be and who it serves, who is running it, when they want to open, what they wrote for this part and for the rest of their plan. Point to what they said in a few of their own words, do not repeat it at length. Say what the passage gives them to weigh, decide or check, given those particulars. Speak to them as "you", in plain words. Everything in the note comes from the excerpt you quoted or from what they told you. Add no facts of your own about their city, local rules, costs or organizations: where a local fact matters, name it as something to check. No judgement of their answers. If they wrote little, tie the passage to their project details and this part of the plan. For a question they asked, say how the passage answers it for their project.`;
+
+const HEARD_SHAPE = `
+
+You are also given excerpts from transcripts of Shareable's LoT Co-Lab sessions: live online sessions where people who run libraries of things talked through their experience. They are auto-captioned speech, so words may be mis-heard. Add one more key to the JSON object:
+"heard":[{"id":"ses-0000","summary":"..."}]
+- heard: up to 2 entries, each from a different session, only where a session excerpt says something that helps answer their question beyond what the toolkit passages already say. An empty list is fine and often right.
+- summary: 70 words at most, in your own plain words, on what was discussed in that excerpt that bears on their question. Never quote the transcript. Never name a speaker or attribute a view to a person; say "the session discussed" or "one library described". Keep the speakers' own caveats. Only what the excerpt says: add no facts, numbers or advice of your own, and leave out any detail that looks garbled.`;
 
 /** Strips what differs between the toolkit's stored text and a faithful quote of it */
 function plain(text: string): string {
@@ -415,15 +424,23 @@ interface Index {
 let cachedIndex: Index | null = null;
 
 function loadIndex(): Index {
-  cachedIndex ??= buildIndex();
+  // Credits and the "buy / download" notes are not guidance
+  cachedIndex ??= buildIndex(((toolkit as { chunks: Chunk[] }).chunks).filter(
+    (c) => c.section !== 'Credits' && !/^(Buy a Physical Copy|Free Download)/.test(c.heading) && c.words >= 25,
+  ));
   return cachedIndex;
 }
 
-function buildIndex(): Index {
-  // Credits and the "buy / download" notes are not guidance
-  const chunks: Chunk[] = ((toolkit as { chunks: Chunk[] }).chunks).filter(
-    (c) => c.section !== 'Credits' && !/^(Buy a Physical Copy|Free Download)/.test(c.heading) && c.words >= 25,
-  );
+let cachedSessions: Index | null = null;
+
+/** The Co-Lab session transcripts, searched the same way as the toolkit */
+function loadSessions(): Index {
+  cachedSessions ??= buildIndex((sessions as { chunks: { id: string; session: string; url: string; text: string; words: number }[] }).chunks
+    .map((c) => ({ id: c.id, section: 'LoT Co-Lab sessions', chapter: c.session, heading: c.session, text: c.text, url: c.url, words: c.words })));
+  return cachedSessions;
+}
+
+function buildIndex(chunks: Chunk[]): Index {
   const tf: Map<string, number>[] = [];
   const len: number[] = [];
   const df = new Map<string, number>();
@@ -793,6 +810,8 @@ Deno.serve(async (req) => {
   let query: string;
   let spec: SectionSpec | undefined;
   let excerptLimit: [number, number] = [MAX_EXCERPTS, MAX_EXCERPT_WORDS];
+  // Only the "ask the toolkit" box listens to the Co-Lab sessions
+  let heardFrom: Chunk[] = [];
 
   if (action === 'draft') {
     spec = SECTIONS[String(body.section ?? '')];
@@ -864,6 +883,7 @@ Deno.serve(async (req) => {
     if (question) {
       // The "ask the toolkit" box: their words alone decide where to look
       query = question;
+      heardFrom = search(loadSessions(), question, undefined, 6, 1500);
       userText = `THEIR PROJECT\n${projectBlock(body.project)}\n\nTHEIR QUESTION ABOUT THE TOOLKIT\n${question}\n\nReturn passages that answer it. If no excerpt answers it, return an empty passages list.`;
     } else {
       spec = SECTIONS[String(body.section ?? '')];
@@ -930,8 +950,8 @@ Deno.serve(async (req) => {
         model: MODEL,
         max_tokens: MAX_TOKENS,
         output_config: { effort: EFFORT },
-        system: GUIDE_SYSTEM,
-        messages: [{ role: 'user', content: `${userText}\n\nTOOLKIT EXCERPTS\n${excerptBlock(excerpts)}` }],
+        system: heardFrom.length ? GUIDE_SYSTEM + HEARD_SHAPE : GUIDE_SYSTEM,
+        messages: [{ role: 'user', content: `${userText}\n\nTOOLKIT EXCERPTS\n${excerptBlock(excerpts)}${heardFrom.length ? `\n\nCO-LAB SESSION TRANSCRIPTS\n${heardFrom.map((c) => `<session id="${c.id}" from="${c.chapter}">\n${c.text}\n</session>`).join('\n\n')}` : ''}` }],
       }),
     });
     const data = await res.json().catch(() => ({}));
@@ -941,7 +961,7 @@ Deno.serve(async (req) => {
     }
     const text = (Array.isArray(data?.content) ? data.content : [])
       .filter((b: { type?: string }) => b.type === 'text').map((b: { text?: string }) => b.text ?? '').join('');
-    let parsed: { passages?: unknown } = {};
+    let parsed: { passages?: unknown; heard?: unknown } = {};
     try {
       parsed = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
     } catch {
@@ -960,7 +980,16 @@ Deno.serve(async (req) => {
       passages.push({ id: chunk.id, quote, why: clip(p.why, 600), heading: chunk.heading, section: chunk.section, chapter: chunk.chapter, url: chunk.url });
     }
     if (dropped) console.warn(`lot-plan guide dropped ${dropped} quote(s) that were not word for word`);
-    return new Response(JSON.stringify({ passages }), { headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+    // Summaries of what was said in a session: only from an excerpt that was sent, one per session
+    const heard: Record<string, string>[] = [];
+    for (const raw of Array.isArray(parsed.heard) ? parsed.heard.slice(0, 3) : []) {
+      const h = (raw ?? {}) as Record<string, unknown>;
+      const chunk = heardFrom.find((c) => c.id === String(h.id));
+      const summary = clip(h.summary, 700);
+      if (!chunk || summary.length < 20 || heard.some((x) => x.session === chunk.chapter)) continue;
+      heard.push({ summary, session: chunk.chapter, url: chunk.url });
+    }
+    return new Response(JSON.stringify({ passages, heard }), { headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
   }
 
   const upstream = await fetch('https://api.anthropic.com/v1/messages', {
