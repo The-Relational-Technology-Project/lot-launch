@@ -30,6 +30,10 @@ const TOOLKIT = 'https://www.shareable.net/toolkit/library-of-things/';
 // Served from Shareable's own site, resized by their image CDN
 const COVER = 'https://i0.wp.com/www.shareable.net/wp-content/uploads/2026/03/LoT-2-Digital-Toolkit-Cover-2-scaled.png?w=1200&quality=80&ssl=1';
 const STORE = 'lot-launch-plan-v2';
+// The workbook moved from lot-launch.vercel.app to its own address
+const OLD_HOST = 'lot-launch.vercel.app';
+const HOME = 'https://yourlibraryofthings.app/';
+const CARRY = '#carry=';
 
 // Filled from sections.json, the one file that sets what the workbook asks
 const EARLIER = 'lot-launch-earlier-answers';
@@ -1171,9 +1175,42 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target.id === 'ask-q') ask();
 });
 
+// ---------- Moving house ----------
+
+/**
+ * Saved work lives in the browser under the address it was written at, so a
+ * plain redirect would leave it behind. The old address sends people on with
+ * their work packed into the part of the link after the #, which never leaves
+ * the browser, and the new address unpacks it.
+ */
+function moveHouse() {
+  if (location.hostname !== OLD_HOST) return false;
+  let pack = '';
+  try {
+    const s = localStorage.getItem(STORE);
+    const e = localStorage.getItem(EARLIER);
+    if (s || e) pack = CARRY + encodeURIComponent(JSON.stringify({ s, e }));
+  } catch { /* nothing saved to bring */ }
+  location.replace(HOME + pack);
+  return true;
+}
+
+function unpack() {
+  if (!location.hash.startsWith(CARRY)) return;
+  try {
+    const { s, e } = JSON.parse(decodeURIComponent(location.hash.slice(CARRY.length)));
+    // Work already begun at this address is never overwritten
+    if (s && !localStorage.getItem(STORE)) localStorage.setItem(STORE, s);
+    if (e && !localStorage.getItem(EARLIER)) localStorage.setItem(EARLIER, e);
+  } catch { /* a broken link just starts fresh */ }
+  history.replaceState(null, '', location.pathname);
+}
+
 // ---------- Start ----------
 
 (async () => {
+  if (moveHouse()) return;
+  unpack();
   try {
     const res = await fetch('sections.json', { cache: 'no-cache' });
     if (!res.ok) throw new Error(String(res.status));
