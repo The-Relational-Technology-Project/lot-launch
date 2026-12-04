@@ -1,39 +1,74 @@
 {
-  "_readme": "This one file sets what the workbook asks. Change a title, a nudge or the order here and both the page and the server follow. Each section needs a unique id (letters only). Each of the 'questions' gets its own box, in step 1 and again in step 3, so keep them short and keep to three or four. 'toolkit' tells the search where to look: 'search' is extra words to look for, 'sections' are toolkit sections to favour (matched on the start of their name), and 'always' is a chapter that is always included. After editing, run ./deploy.sh so the server picks it up.",
+  "_readme": "This one file sets what the workbook asks. Change a title, a question or the order here and both the page and the server follow. 'version' is bumped only when the questions change so much that saved answers no longer line up: people who started before are offered their earlier answers as a download. Each section needs a unique id (letters only). Each of the 'questions' gets its own box. 'help' sits beside 'questions', one entry per question: the toolkit section and chapter to point to under that question, and its link. 'docs' marks questions that ask where a document lives (question position counted from 0, and a short name); the plan gathers those into one list. 'toolkit' tells the search where to look: 'search' is extra words to look for, 'sections' are toolkit sections to favour (matched on the start of their name), and 'always' is a chapter that is always included. In 'project', 'short' fields are one line and shown at the top of the plan ('fact' is a shorter label used there). After editing, run ./deploy.sh so the server picks it up.",
+  "version": 2,
   "project": [
     {
-      "key": "org",
-      "label": "Your organization",
+      "key": "city",
+      "label": "Location",
+      "hint": "Full address, or city and country.",
       "short": true
     },
     {
-      "key": "city",
-      "label": "City",
+      "key": "org",
+      "label": "Name of organization",
+      "short": true
+    },
+    {
+      "key": "lead",
+      "label": "Name of project lead",
       "short": true
     },
     {
       "key": "opening",
-      "label": "When you want to open",
+      "label": "When are you aiming to open to the public/members?",
+      "fact": "Aiming to open",
       "short": true
     },
     {
-      "key": "building",
-      "label": "The building",
-      "hint": "What kind of housing, how many homes, and who lives there. A line or two."
+      "key": "team",
+      "label": "Names of staff members and/or volunteers who will help get your Library of Things off the ground"
+    },
+    {
+      "key": "name",
+      "label": "What will you name your Library of Things?",
+      "hint": "If you are still figuring this out, list some of the most likely contenders for a name."
+    },
+    {
+      "key": "operated",
+      "label": "When you open your Library of Things, will it be operated by volunteers, staff, or a combination of both?"
     }
   ],
   "sections": [
     {
       "id": "purpose",
       "title": "Purpose and people",
-      "brief": "Why this library of things, who it is for, and who will carry it.",
+      "brief": "Why this Library of Things, who it is for, and who will carry it.",
       "questions": [
-        "Why does this building need a library of things? What would be different for residents a year from now?",
-        "Who is it for? Residents only, or neighbors too?",
-        "Who will carry it day to day, and who else needs to be in the circle so it does not rest on one person?"
+        "Why will this community benefit from a Library of Things? What is your LoT's value proposition?",
+        "Who will be able to use your Library of Things? (Specify if only residents of a building complex or neighborhood can borrow from your LoT, or if it will be open to members of the general public. You can also include plans for expanding access to your LoT to more people over time.)",
+        "Who is on your team now? What skills does each person have?",
+        "What will each role be responsible for? How much capacity (hrs/wk) do you each have?"
+      ],
+      "help": [
+        {
+          "label": "Section 1: Getting started, Chapter 1: Guiding questions",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-chapter-1-guiding-questions"
+        },
+        {
+          "label": "Section 1: Getting started, Chapter 1: Guiding questions",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-chapter-1-guiding-questions"
+        },
+        {
+          "label": "Section 1: Getting started, Chapter 1: Guiding questions",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-chapter-1-guiding-questions"
+        },
+        {
+          "label": "Section 5: Operations and governance, Chapter 3: General governance",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-chapter-3-general-governance-nbsp"
+        }
       ],
       "toolkit": {
-        "search": "why who vision motivation team shared responsibility community challenges guiding questions",
+        "search": "why who vision motivation value team skills roles capacity shared responsibility community challenges guiding questions",
         "sections": [
           "Section 1"
         ],
@@ -43,14 +78,31 @@
     {
       "id": "residents",
       "title": "Resident needs and engagement",
-      "brief": "How residents shape what the library holds and how it runs.",
+      "brief": "What people have told you they need, and how they keep shaping the library.",
       "questions": [
-        "How have you asked residents what they would borrow, or how will you?",
-        "Who is hard to reach in the building (language, schedule, trust), and what would help?",
-        "How will residents keep having a say once it is open?"
+        "Please paste or summarize any findings or survey results from needs assessments, surveys, and informal conversations you have had about what people need from a Library of Things. If the full results live in a document, note where your team keeps it (a link or a file name).",
+        "Briefly describe anything your team has done to connect with and collect input from folks who do not have English as a first language, may have accessibility needs that aren't easily apparent, and/or are otherwise hard to reach.",
+        "After you have opened your LoT, what systems will you implement to enable borrowers to offer suggestions, feedback, and/or indicate needs?"
       ],
+      "help": [
+        {
+          "label": "Section 1: Getting started, Chapter 2: Needs assessment and engagement",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-needs-assessment-nbsp"
+        },
+        {
+          "label": "Section 1: Getting started, Chapter 2: Needs assessment and engagement",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-needs-assessment-nbsp"
+        },
+        {
+          "label": "Section 1: Getting started, Chapter 2: Needs assessment and engagement",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-needs-assessment-nbsp"
+        }
+      ],
+      "docs": {
+        "0": "Needs assessment and survey results"
+      },
       "toolkit": {
-        "search": "needs assessment engagement survey community input listening residents outreach",
+        "search": "needs assessment engagement survey community input listening residents outreach language accessibility feedback",
         "sections": [
           "Section 1"
         ]
@@ -59,14 +111,46 @@
     {
       "id": "space",
       "title": "Space and setup",
-      "brief": "Where it lives in the building, how it is laid out, and how people get to it.",
+      "brief": "Where the library lives and how the space gets ready.",
       "questions": [
-        "Describe the space: where it is, how big, who holds the key today.",
-        "When could it be open, and who would be there?",
-        "What needs to change before opening (shelving, power, locks, signs, access for people with mobility needs)?"
+        "Describe the space that you will use as the starting location for your Library of Things, including square footage, what floor it is on, cross streets, if there is vehicle access in the front or back, etc.",
+        "When do you plan on opening? Giving at least two weeks for setup, when would you want to set up your Library of Things? Indicate if you plan on having volunteers and/or external staff assist with setup.",
+        "Indicate whether your chosen space is accessible by public transit, if it is near other businesses and residences, parks or public infrastructure, and anything else that makes this space suitable for an LoT.",
+        "Is the space accessible for people using wheelchairs and other mobility devices, and if not, do you plan on retrofitting the space?",
+        "Do you have a design for shelving and storage in the space? Will you need to acquire bins, shelves, peg boards? Provide a rough cost estimate for storage, if you can.",
+        "If you have a floor plan, note where your team keeps it (a link or a file name)."
       ],
+      "help": [
+        {
+          "label": "Section 3: Space, Chapter 1: How to find, acquire, and design a space",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-space-considerations"
+        },
+        {
+          "label": "Section 3: Space, Chapter 1: How to find, acquire, and design a space",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-space-considerations"
+        },
+        {
+          "label": "Section 3: Space, Chapter 1: How to find, acquire, and design a space",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-space-considerations"
+        },
+        {
+          "label": "Section 3: Space, Chapter 1: How to find, acquire, and design a space",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-space-considerations"
+        },
+        {
+          "label": "Section 2: Getting things, Chapter 3: Organizing and lending items",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-chapter-3-organizing-and-lending-items"
+        },
+        {
+          "label": "Section 3: Space, Chapter 1: How to find, acquire, and design a space",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-space-considerations"
+        }
+      ],
+      "docs": {
+        "5": "Floor plan"
+      },
       "toolkit": {
-        "search": "space design layout storage shelving access hours apartment building room accessibility",
+        "search": "space location storage shelving access accessibility layout design floor plan setup transit",
         "sections": [
           "Section 3"
         ],
@@ -75,31 +159,107 @@
     },
     {
       "id": "items",
-      "title": "Items: what to stock and how to get them",
-      "brief": "The opening inventory, where items come from, and how they stay in working order.",
+      "title": "Items: What to stock and how to get them",
+      "brief": "What goes on the shelves, how you get it, and how you keep it working.",
       "questions": [
+        "Based on your needs assessments, surveys, and informal conversations with potential users of your LoT, what are the 2-5 categories of items that you will stock your LoT with? (e.g. yard maintenance and garden supplies, event supplies, toys and games, cooking equipment, etc.)",
         "What are the first 15 to 30 items you expect residents to want?",
-        "Where will items come from: purchase, donations, partners?",
-        "Who checks, cleans and repairs items when they come back?"
+        "How will you acquire your items? Ask the community to donate specific items, host a general item drive, raise money to purchase new or used items, ask companies to donate, etc.",
+        "What software or system will you use (or are using) for inventory management?",
+        "In addition to checking items back in via your chosen inventory software, describe what process you will implement for staff/volunteers to clean, check the functionality, flag for repair or disposal, repair, and otherwise maintain inventory."
+      ],
+      "help": [
+        {
+          "label": "Section 2: Getting things, Chapter 1: Sourcing items",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-selection-of-things"
+        },
+        {
+          "label": "Section 2: Getting things, Chapter 1: Sourcing items",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-selection-of-things"
+        },
+        {
+          "label": "Section 2: Getting things, Chapter 1: Sourcing items",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-selection-of-things"
+        },
+        {
+          "label": "Section 2: Getting things, Chapter 3: Organizing and lending items",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-chapter-3-organizing-and-lending-items"
+        },
+        {
+          "label": "Section 2: Getting things, Chapter 4: Maintaining items",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-chapter-4-maintaining-items"
+        }
       ],
       "toolkit": {
-        "search": "sourcing items inventory donations purchasing popular items maintenance repair cleaning",
+        "search": "items inventory sourcing donations purchase categories selection software cataloging maintenance repair cleaning",
         "sections": [
           "Section 2"
         ]
       }
     },
     {
-      "id": "policies",
-      "title": "Policies and lending system",
-      "brief": "How borrowing works, and what tracks it.",
+      "id": "membership",
+      "title": "Membership structure",
+      "brief": "Who can join, what it costs, and what members can borrow.",
       "questions": [
-        "Who can borrow, for how long, and does it cost anything?",
-        "What should happen when something comes back late, broken, or not at all?",
-        "How will you track loans: lending software, a spreadsheet, a paper ledger? Any constraint from your property management systems?"
+        "Describe your membership structure. Is there an annual or monthly membership fee? Is it free to borrow items? Do you offer a sliding scale or fixed rates? See the toolkit for membership examples.",
+        "Who can borrow items from your Library of Things? For how long can items be checked out?"
+      ],
+      "help": [
+        {
+          "label": "Section 6: Membership, volunteers, and staff, Chapter 1: Membership (costs, benefits, privileges, and access)",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-chapter-1-membership-costs-benefits-privileges-and-access"
+        },
+        {
+          "label": "Section 6: Membership, volunteers, and staff, Chapter 1: Membership (costs, benefits, privileges, and access)",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-chapter-1-membership-costs-benefits-privileges-and-access"
+        }
       ],
       "toolkit": {
-        "search": "policies lending system loan period late fees damaged items waiver software inventory management checkout",
+        "search": "membership fee sliding scale free annual monthly costs benefits privileges access borrow loan period",
+        "sections": [
+          "Section 6"
+        ]
+      }
+    },
+    {
+      "id": "policies",
+      "title": "Policies and lending system",
+      "brief": "When you are open and the rules for borrowing.",
+      "questions": [
+        "Initially, what days of the week and hours will your Library of Things be open? How have you determined those times? And how many people will staff it during open hours?",
+        "How many items can somebody check out at once and for how many days?",
+        "Are there any special items that you think would require additional costs or require training before someone can check them out? Please describe those items here.",
+        "Will you charge late fees? Will you require members to provide a credit card or other legal ID when they sign up for a membership?",
+        "If you have a lending policy, including contingencies for lost and damaged items, note where your team keeps it (a link or a file name). Otherwise, outline your thinking around what should happen when loss or damage to items occurs."
+      ],
+      "help": [
+        {
+          "label": "Section 5: Operations and governance, Chapter 1: Operations",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-chapter-1-operations"
+        },
+        {
+          "label": "Section 2: Getting things, Chapter 2: Establishing policies and systems",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-establishing-policies"
+        },
+        {
+          "label": "Section 2: Getting things, Chapter 2: Establishing policies and systems",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-establishing-policies"
+        },
+        {
+          "label": "Section 2: Getting things, Chapter 2: Establishing policies and systems",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-establishing-policies"
+        },
+        {
+          "label": "Section 2: Getting things, Chapter 2: Establishing policies and systems",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-establishing-policies"
+        }
+      ],
+      "docs": {
+        "4": "Lending policy"
+      },
+      "toolkit": {
+        "search": "policies lending hours open checkout loan period late fees deposits ID loss damage training special items",
         "sections": [
           "Section 2",
           "Section 5"
@@ -108,31 +268,93 @@
     },
     {
       "id": "people",
-      "title": "Staffing, volunteers and resident roles",
-      "brief": "Who opens the door, who looks after items, and how residents take on roles.",
+      "title": "Staffing, volunteers, and roles",
+      "brief": "Who runs it, how decisions get made, and what legal shape it takes.",
       "questions": [
-        "How many staff hours per week can you commit, and whose?",
-        "What roles could residents or volunteers hold, and is there a stipend or other thank you?",
-        "How will people be trained and supported?"
+        "Describe how your Library of Things will be staffed and managed. How many full-time equivalent employees and part-time employees will you have in the first year of operation (if any)? How many volunteers will you need?",
+        "How are you planning to make decisions? Check out the RACI chart in the toolkit that outlines who is Responsible, Accountable, Consulted, and Informed (RACI) for decisions.",
+        "What (tentative or solid) plans do you have for staff and volunteer meetings, trainings, dry runs, etc.?",
+        "What legal status will your Library of Things have? Incorporated nonprofit? Or will you be a fiscally sponsored nonprofit? LLC? Informal collective? Or will you use another model?",
+        "Will there be an advisory or governing board providing input and making decisions, etc.? If so, outline the broad parameters of the board's responsibilities here."
+      ],
+      "help": [
+        {
+          "label": "Section 6: Membership, volunteers, and staff, Chapter 4: Staffing structures and hiring",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-chapter-4-staffing-structures-and-hiring"
+        },
+        {
+          "label": "Section 5: Operations and governance, Chapter 3: General governance",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-chapter-3-general-governance-nbsp"
+        },
+        {
+          "label": "Section 6: Membership, volunteers, and staff, Chapter 2: Volunteers",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-chapter-2-volunteers"
+        },
+        {
+          "label": "Section 5: Operations and governance, Chapter 3: General governance",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-chapter-3-general-governance-nbsp"
+        },
+        {
+          "label": "Section 5: Operations and governance, Chapter 3: General governance",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-chapter-3-general-governance-nbsp"
+        }
       ],
       "toolkit": {
-        "search": "volunteers staffing roles shifts training membership recruiting coordinator hiring",
+        "search": "staff volunteers roles decisions RACI governance board legal status nonprofit fiscal sponsor training meetings",
         "sections": [
-          "Section 6"
+          "Section 6",
+          "Section 5"
         ]
       }
     },
     {
       "id": "budget",
       "title": "Budget and funding",
-      "brief": "What it costs to open and to run for a year, and where the money comes from.",
+      "brief": "What it costs to start, where the money comes from, and who looks after it.",
       "questions": [
-        "What do you expect to spend before opening, and on what?",
-        "What will it cost to run each year, and which line in your budget does that sit on?",
-        "Which funding sources are realistic: operating budget, resident services funds, grants, sponsors, fees?"
+        "Do you have funding to cover startup costs? If so, list the sources of funding.",
+        "What additional funding do you need to secure before you launch, if any?",
+        "How do you plan to raise these additional funds? (Crowdfunding/donation drive, grants, membership pre-sale, etc.)",
+        "Describe any anticipated funding changes or plans for fundraising after the first 6 months of operation.",
+        "Can you scale back your project if you are unable to raise all necessary funds? And if so, how?",
+        "Who will manage the budget? Where will funds be held? Who will have access to the accounts?",
+        "If you have filled in a budget, note where your team keeps it (a link or a file name)."
       ],
+      "help": [
+        {
+          "label": "Section 7: Finance, Chapter 1: Income generation and operational budgeting",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-chapter-1-income-generation-and-operational-budgeting"
+        },
+        {
+          "label": "Section 7: Finance, Chapter 1: Income generation and operational budgeting",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-chapter-1-income-generation-and-operational-budgeting"
+        },
+        {
+          "label": "Section 7: Finance, Chapter 2: Fundraising (digital, crowdfunding, and in-person)",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-general-best-practices"
+        },
+        {
+          "label": "Section 7: Finance, Chapter 2: Fundraising (digital, crowdfunding, and in-person)",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-general-best-practices"
+        },
+        {
+          "label": "Section 7: Finance, Chapter 1: Income generation and operational budgeting",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-chapter-1-income-generation-and-operational-budgeting"
+        },
+        {
+          "label": "Section 7: Finance, Chapter 1: Income generation and operational budgeting",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-chapter-1-income-generation-and-operational-budgeting"
+        },
+        {
+          "label": "Section 7: Finance, Chapter 1: Income generation and operational budgeting",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-chapter-1-income-generation-and-operational-budgeting"
+        }
+      ],
+      "docs": {
+        "6": "Budget"
+      },
       "toolkit": {
-        "search": "budget operational costs income fundraising grants earned revenue startup costs membership fees",
+        "search": "budget startup costs funding fundraising grants crowdfunding membership income accounts",
         "sections": [
           "Section 7"
         ]
@@ -140,15 +362,27 @@
     },
     {
       "id": "risk",
-      "title": "Insurance, risk and governance",
-      "brief": "How risk is handled, what cover is needed, and who decides.",
+      "title": "Insurance and risk",
+      "brief": "Waivers, insurance, and tool training.",
       "questions": [
-        "What have your insurer, risk manager or lawyer said so far, if anything?",
-        "Which items or situations worry you most?",
-        "Who makes decisions about the library, and how are residents part of that?"
+        "Note where your team keeps the waiver(s) you will ask your Library of Things users to sign (a link or a file name). Make sure this is approved by your insurance provider before launching.",
+        "Often, providing tool training can increase insurance costs. Do you plan to provide training on the safe use of any tools, and do you know whether that will increase your insurance costs?"
       ],
+      "help": [
+        {
+          "label": "Section 5: Operations and governance, Chapter 2: Insurance",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-chapter-2-insurance"
+        },
+        {
+          "label": "Section 5: Operations and governance, Chapter 2: Insurance",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-chapter-2-insurance"
+        }
+      ],
+      "docs": {
+        "0": "Waiver(s)"
+      },
       "toolkit": {
-        "search": "insurance liability waiver risk governance decision making board community governance safety",
+        "search": "insurance liability waiver risk safety training tools coverage",
         "sections": [
           "Section 5"
         ]
@@ -157,14 +391,28 @@
     {
       "id": "partners",
       "title": "Partners",
-      "brief": "Who to work with nearby, and what each side brings.",
+      "brief": "Who you work with now, who you could, and what you still need.",
       "questions": [
-        "Who do you already work with that could help (tool libraries, the public library, nonprofits, city agencies, local businesses)?",
-        "What do you most need from a partner: items, expertise, volunteers, money, repair skills?",
-        "What can you offer in return?"
+        "List community organizations, public entities, and other institutions that you work with. Indicate whether any of these organizations will assist with volunteer time, coordination, marketing and promotion, or funding.",
+        "What other organizations in your community could you partner with?",
+        "What do you still need from partners? (Expertise, volunteers, money, repair skills, etc.)"
+      ],
+      "help": [
+        {
+          "label": "Section 9: Partnerships, Chapter 1: Selecting partners",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-is-it-the-right-fit"
+        },
+        {
+          "label": "Section 9: Partnerships, Chapter 1: Selecting partners",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-is-it-the-right-fit"
+        },
+        {
+          "label": "Section 9: Partnerships, Chapter 2: Library of Things partnerships",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-chapter-2-library-of-things-partnerships"
+        }
       ],
       "toolkit": {
-        "search": "partnerships selecting partners nonprofit government business public library tool library ecosystem",
+        "search": "partners partnerships organizations government nonprofit business library volunteers funding",
         "sections": [
           "Section 9"
         ]
@@ -173,14 +421,28 @@
     {
       "id": "launch",
       "title": "Outreach and launch event",
-      "brief": "How residents hear about it, and what opening day looks like.",
+      "brief": "How people hear about it, the launch, and events after.",
       "questions": [
-        "How do residents hear about things in the building today, and what works?",
-        "What would a good opening day look like?",
-        "Does it have a name yet? Any workshops or repair events you want to run in the first months?"
+        "How will your target audience hear about your Library of Things? Briefly outline your marketing and promotion strategies.",
+        "Will you host a launch event for your Library of Things? If so, what activities will there be? How will you promote this event? Who can help spread the word?",
+        "Do you plan on hosting recurring or periodic events like repair cafes, talks, or trainings? Include your tentative plans here, along with a rough estimate of how much time it will take to put on events like this, and any estimated costs."
+      ],
+      "help": [
+        {
+          "label": "Section 4: Branding and communications, Chapter 2: Communications and marketing",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-creating-an-online-home"
+        },
+        {
+          "label": "Section 4: Branding and communications, Chapter 2: Communications and marketing",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-creating-an-online-home"
+        },
+        {
+          "label": "Section 10: Workshops and events, Chapter 2: Repair events",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#h-chapter-2-repair-events"
+        }
       ],
       "toolkit": {
-        "search": "communications marketing brand outreach launch event workshops repair events flyers social media",
+        "search": "outreach marketing promotion launch event communications repair cafe workshops",
         "sections": [
           "Section 4",
           "Section 10"
@@ -190,14 +452,18 @@
     {
       "id": "timeline",
       "title": "Timeline to opening day",
-      "brief": "The steps between now and opening, in order, with who does each.",
+      "brief": "What has to happen before you open.",
       "questions": [
-        "What is already done, and what must happen before anything else can?",
-        "What fixed dates or approvals are you working around?",
-        "Who owns the timeline?"
+        "Are there any additional approvals, milestones, or other things that absolutely must happen before launching?"
+      ],
+      "help": [
+        {
+          "label": "Conclusion: Now What?",
+          "url": "https://www.shareable.net/toolkit/library-of-things/#anchor_Conclusion (Now What?)"
+        }
       ],
       "toolkit": {
-        "search": "timeline planning steps phases getting started launch opening first year milestones now what",
+        "search": "timeline milestones approvals permits steps before launch opening checklist",
         "sections": [
           "Section 1",
           "Conclusion"

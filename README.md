@@ -12,82 +12,41 @@ Shareable, November 2026.
 
 ## How it works now
 
-After feedback from Shareable (November 2026), the workbook stopped writing
-anything on a person's behalf. Each section is three numbered steps,
-and the welcome page tells people to expect at least an hour for the whole plan:
+After feedback from Shareable (November and December 2026), the workbook
+stopped writing anything on a person's behalf, and its questions are
+Shareable's own. The welcome page tells people to expect at least an hour.
+Each section is:
 
-1. **Your plan, in your words.** Three or four questions, each with its own
-   box. People start with first thoughts, and any box can be left blank.
-2. **Things to consider.** A button brings three or four toolkit passages
-   quoted word for word, with links, chosen for what they wrote. The server
-   checks every quote against the toolkit and drops any that is not exact.
-   Each opens with a short note, labelled as AI, on what the passage could
-   mean for this team's building, city and plan (it also sees what they wrote
-   in other sections); the note is not part of the plan. A passage goes
-   into the plan only if the person ticks it. The person then goes
-   back to the same boxes to refine what they wrote. There is no second set
-   of boxes.
-3. **Still to figure out.** A notepad only the person writes in. The tool can
-   suggest questions the passages raise, and a tap adds one.
+1. **Your plan, in your words.** One box per question. Under each question
+   is a pointer to the toolkit section and chapter that can help, linked.
+   Any box can be left blank.
+2. **Still to figure out.** A notepad only the person writes in. AI adds
+   nothing here.
+3. **"Looks good, next"** moves on.
+4. **Optional: things to consider.** A closed panel under the button. Opened
+   and asked for, it brings three or four toolkit passages quoted word for
+   word, with links, chosen for what they wrote. The server checks every
+   quote against the toolkit and drops any that is not exact. Each opens with
+   a short note, labelled as AI, on what the passage could mean for this
+   team's plan; the note is not part of the plan. A passage goes into the
+   plan only if the person ticks it.
 
-"Looks good, next" at the foot of the section moves on.
-
-The plan page is meant to read like a plan, with a one-page overview first:
-
-1. **Action guide.** Steps on a timeline, from now through the first months
-   after opening. This is the one thing AI writes for the team: the
-   function's `actions` action drafts it only from what they wrote (answers,
-   open questions, kept passages), it is labelled as an AI draft, and every
-   step can be edited, reordered or deleted. The page says when the answers
-   have changed since it was drafted.
-2. **Still to figure out.** Every open question from every section, as a
-   checklist.
-3. **Appendix.** What they wrote in each section, exactly as written, with
-   the toolkit passages they kept. It starts on a new page in print and Word.
-
-Every page carries an "experiment" label.
-
-The plan can be saved as a PDF (through the browser's print dialog), downloaded
-as a Word file, or copied with its headings, quotes and links for pasting into
-Google Docs or Word. The Word file is built in the browser, so the plan is not
-uploaded anywhere to make it.
-
-## Starting from a document
-
-The welcome page takes a PDF, a Word file (.docx) or a text file the team
-already has, such as a grant application. The file is opened in the browser
-(pdf.js for PDFs, loaded from cdnjs only when needed; Word files are unzipped
-with the browser's own tools). Its text goes to the function's `sort` action,
-which numbers the paragraphs and asks the model only which numbers answer
-which question. The function then puts the team's own paragraphs, whole and
-word for word, under those questions. The person sees what was found and
-chooses whether to put it in; boxes they have already written in are left
-alone.
-
-Limits: whole paragraphs only, each under one question; about the first 40
-pages (110,000 characters); scanned PDFs have no text to read; old .doc files
-are not supported.
-
-## Working as a team
-
-The welcome page can hand out every question as a document: a Word download,
-or a copy to paste into Google Docs. Anything already written in the
-workbook comes along under its question. A team answers together, downloads
-the document as a Word file (or PDF), and uploads it on the welcome page.
-
-The page recognises that document by its questions, which it finds in order,
-each at the start of a line. Each answer is the text between one question
-and the next, so it goes back under its own question exactly. No AI is used
-and nothing is sent anywhere. Because a team's document is the latest word,
-it replaces what is in a box by default; the person can untick that. Any
-other document goes through the AI sort described above.
+The workbook holds no files. Where a question is about a document (survey
+results, floor plan, lending policy, budget, waiver), it asks where the team
+keeps it, and the plan gathers those into "Documents that go with this plan".
 
 ## Changing the questions
 
 `sections.json` is the one file that sets what the workbook asks: the project
-fields, the sections, their order, and the questions in each (the `questions`
-list: keep to three or four short ones). Edit it, push,
-and run `./deploy.sh` so the server reads the same file.
+fields, the sections, their order, the questions in each, the toolkit pointer
+under each question (`help`, one per question) and which questions are about
+a document (`docs`). Its `_readme` explains each part. Edit it, push, and run
+`./deploy.sh` so the server reads the same file.
+
+Bump `version` only when the questions change so much that saved answers
+would land under the wrong ones. People who started before then begin fresh,
+and the welcome page offers their earlier answers as a download or sorted
+under the new questions.
 
 ## Pieces
 
