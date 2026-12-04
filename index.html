@@ -202,10 +202,12 @@ async function look(id) {
 async function ask() {
   const a = live.ask;
   if (a.busy || a.q.trim().length < 3) return;
-  a.busy = true; a.error = null; a.passages = null;
+  a.busy = true; a.error = null; a.passages = null; a.heard = [];
   renderAsk();
   try {
-    a.passages = (await call({ action: 'guide', question: a.q, project: state.project })).passages || [];
+    const data = await call({ action: 'guide', question: a.q, project: state.project });
+    a.passages = data.passages || [];
+    a.heard = data.heard || [];
   } catch (err) {
     a.error = err.message;
   }
@@ -441,7 +443,7 @@ function askCard() {
   return `<div class="card upload">
     <h3>Stuck on a question? Ask the toolkit</h3>
     <p>The <strong>Ask the toolkit</strong> button sits in the corner of every page (on a phone it is <strong>Ask</strong>, at the top). Type a question in your own words, such as "how do other libraries handle items that come back broken?"</p>
-    <p>You get passages quoted word for word from Shareable's toolkit, each with a link to read more. It does not write an answer for you, and nothing you ask is added to your plan.</p>
+    <p>You get passages quoted word for word from Shareable's toolkit, each with a link to read more. Where one of Shareable's LoT Co-Lab sessions covered your question, you also get a short AI summary of what was discussed there, labelled as a summary, with a link to the transcript. Nothing you ask is added to your plan.</p>
     <div class="row"><button class="btn dark small" data-act="ask-open">Try it</button></div>
   </div>`;
 }
@@ -786,6 +788,7 @@ function aiCard() {
         <li><strong>The toolkit speaks for itself.</strong> Passages are quoted word for word from Shareable's toolkit, with a link to the page they came from.</li>
         <li><strong>If you upload a document,</strong> AI sorts your own paragraphs under the questions they answer. It moves them whole and does not reword them.</li>
         <li><strong>AI connects the two.</strong> It reads what you wrote to pick which toolkit passages to show, and writes a short note on what each could mean for your plan. That only happens when you ask for things to consider. The notes are labelled and stay out of your plan.</li>
+        <li><strong>AI summarizes the Co-Lab sessions.</strong> When you ask the toolkit a question, AI may add a short summary of what was said in one of Shareable's live Co-Lab sessions. The sessions are recordings of people talking, so they are summarized and never quoted, and each summary links to the transcript.</li>
         <li><strong>AI drafts the action guide.</strong> At the end, it turns your answers into steps on a timeline. That draft is labelled, built only from what you wrote, and every step is yours to edit.</li>
       </ul>
     </div>
@@ -1030,11 +1033,16 @@ function renderAsk() {
   }
   let result = '';
   if (a.busy) result = `<div class="writing" style="margin-top:16px"><span class="pulse"></span>Looking through the toolkit</div>`;
-  else if (a.passages && !a.passages.length) result = `<p class="part-hint" style="margin-top:16px">The toolkit passages found do not answer this. Try other words, or take it to your 1:1 with Shareable.</p>`;
-  else if (a.passages) result = `<div style="margin-top:14px">${a.passages.map((p, i) => passageHtml(p, i, false)).join('')}</div>`;
+  const heard = (a.heard || []).map((h) => `<div class="passage heard">
+      <p class="for-you"><span class="ai-tag">From a Co-Lab session · AI summary</span>${esc(h.summary)}</p>
+      <div class="source">Summarized by AI from the live session <a href="${esc(h.url)}" target="_blank" rel="noopener">${esc(h.session)}</a>, not quoted. Read the transcript before relying on a detail.</div>
+    </div>`).join('');
+  if (a.busy) { /* the line above is already showing */ }
+  else if (a.passages && !a.passages.length && !heard) result = `<p class="part-hint" style="margin-top:16px">The toolkit passages found do not answer this. Try other words, or take it to your 1:1 with Shareable.</p>`;
+  else if (a.passages) result = `<div style="margin-top:14px">${a.passages.map((p, i) => passageHtml(p, i, false)).join('')}${heard}</div>`;
   el.innerHTML = `<div class="scrim no-print" data-act="ask-close"></div><div class="ask-panel no-print" role="dialog" aria-label="Ask the toolkit">
     <div class="card-head"><h3>Ask the toolkit</h3><button class="btn quiet small" data-act="ask-close">Close</button></div>
-    <p class="hint">You get passages quoted word for word from Shareable's toolkit, not a written answer.</p>
+    <p class="hint">You get passages quoted word for word from Shareable's toolkit. Where a LoT Co-Lab session covered your question, you also get a short AI summary of what was discussed, labelled as a summary.</p>
     <textarea id="ask-q" placeholder="For example: how do other libraries handle items that come back broken?">${esc(a.q)}</textarea>
     <div class="row" style="margin-top:10px"><button class="btn small" data-act="ask-go" ${a.busy ? 'disabled' : ''}>${a.busy ? 'Looking' : 'Ask'}</button></div>
     ${a.error ? `<div class="error" role="alert">${esc(a.error)}</div>` : ''}

@@ -50,8 +50,7 @@ info@shareable.net, with a copy to the person, from
 humans@relationaltechproject.org. Nothing is stored: no plan, no name, no
 email address. It needs a Resend API key that may send from
 relationaltechproject.org, saved on the Supabase project as the secret
-`LOT_RESEND_API_KEY`. Once that is there, set `"share": true` in
-`sections.json`.
+`LOT_RESEND_API_KEY`. `"share": false` in `sections.json` hides the card.
 
 ## Changing the questions
 
@@ -99,6 +98,18 @@ To rebuild it:
 curl -sSL -A "Mozilla/5.0" -o /tmp/lot-page.html https://www.shareable.net/toolkit/library-of-things/
 python3 build-toolkit.py /tmp/lot-page.html supabase/functions/lot-plan/toolkit.json
 ```
+
+"Ask the toolkit" also draws on the transcripts of Shareable's LoT Co-Lab
+sessions, with Shareable's permission. They are recordings of people talking,
+auto-captioned, so the workbook never quotes them: it shows a short AI
+summary, labelled as one, with a link to the transcript. `sessions.json` is
+ignored by git like the toolkit. To rebuild it from the same saved page
+(needs `pdftotext`):
+
+```bash
+python3 build-sessions.py /tmp/lot-page.html supabase/functions/lot-plan/sessions.json
+```
+
 
 ## Deploying
 
