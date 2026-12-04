@@ -73,7 +73,7 @@ const MAX_TOKENS = 4096;
 
 // The site's own addresses on Vercel are allowed by name; anything else (a
 // custom domain) goes in the LOT_PLAN_ORIGINS secret, comma-separated.
-const ALLOWED_ORIGINS = (Deno.env.get('LOT_PLAN_ORIGINS') ?? 'https://lot-launch.vercel.app')
+const ALLOWED_ORIGINS = (Deno.env.get('LOT_PLAN_ORIGINS') ?? 'https://yourlibraryofthings.app')
   .split(',').map((o) => o.trim()).filter(Boolean);
 const ALLOWED_PATTERN = /^(https:\/\/lot-launch[a-z0-9-]*\.vercel\.app|https:\/\/(www\.)?yourlibraryofthings\.app|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
 // A whole conversation is 30 to 40 short turns plus eleven drafts, and a

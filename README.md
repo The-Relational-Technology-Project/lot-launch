@@ -42,7 +42,7 @@ plans with an action guide drafted, and plans sent to Shareable. Each browser
 is counted once. To read them:
 
 ```bash
-curl -s -X POST https://texakzqqenzpxawktbgx.supabase.co/functions/v1/lot-plan -H 'Origin: https://lot-launch.vercel.app' -H 'Content-Type: application/json' -d '{"action":"stats"}'
+curl -s -X POST https://texakzqqenzpxawktbgx.supabase.co/functions/v1/lot-plan -H 'Origin: https://yourlibraryofthings.app' -H 'Content-Type: application/json' -d '{"action":"stats"}'
 ```
 
 "Send a copy to Shareable" on the plan page emails the plan as plain text to
