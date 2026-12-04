@@ -383,10 +383,12 @@ footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--line);
 .keep { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-weight: 500; font-size: 0.95rem; min-height: 32px; cursor: pointer; }
 .keep input { width: 20px; height: 20px; accent-color: var(--navy); margin: 0; }
 
-.suggest { margin-top: 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-.suggest .tag { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 0.9rem; color: var(--soft); }
-.suggest .chip { white-space: normal; text-align: left; border-radius: 12px; line-height: 1.35; }
-.suggest .chip.added { background: var(--blue-wash); border-style: dashed; color: var(--soft); cursor: default; }
+.help { display: block; margin-top: 4px; font-weight: 400; font-size: 0.9rem; color: var(--soft); }
+.help a { color: var(--navy); text-underline-offset: 3px; }
+details.consider { margin-top: 28px; border: 1.5px solid var(--line, #d9d4c7); border-radius: 8px; padding: 0 18px; background: var(--white); }
+details.consider > summary { cursor: pointer; padding: 16px 0; font-weight: 600; color: var(--navy); }
+details.consider[open] { padding-bottom: 18px; }
+details.consider[open] > summary { border-bottom: 1px solid var(--line, #d9d4c7); margin-bottom: 14px; }
 
 .provenance { margin-top: 18px; padding: 12px 16px; background: var(--blue-wash); border-left: 4px solid var(--blue); font-size: 0.95rem; max-width: 62ch; }
 .plan-sub { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--green); margin: 22px 0 8px; }
