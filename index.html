@@ -35,6 +35,8 @@ const STORE = 'lot-launch-plan-v2';
 const EARLIER = 'lot-launch-earlier-answers';
 let PROJECT_FIELDS = [];
 let QV = 1;
+let DOCUMENTS = [];
+let SHARE_ON = false;
 let SECTIONS = [];
 
 // ---------- State ----------
@@ -121,7 +123,7 @@ function save() {
 }
 
 // Not saved: what is happening right now
-const live = { busy: null, error: null, navOpen: false, considerOpen: null, upload: { step: 'idle', name: '', found: null, error: null, note: '', replace: false }, guide: { busy: false, error: null, editing: false }, ask: { open: false, q: '', passages: null, busy: false, error: null } };
+const live = { busy: null, error: null, navOpen: false, considerOpen: null, share: { open: false, busy: false, done: false, error: null, name: '', email: '', consent: false }, upload: { step: 'idle', name: '', found: null, error: null, note: '', replace: false }, guide: { busy: false, error: null, editing: false }, ask: { open: false, q: '', passages: null, busy: false, error: null } };
 
 // ---------- Small helpers ----------
 
@@ -159,6 +161,7 @@ function go(view) {
   state.view = view;
   live.error = null; live.navOpen = false;
   save();
+  if (SECTIONS.some((s) => started(state.sections[s.id]))) tally('started');
   render();
   window.scrollTo(0, 0);
   document.getElementById('main').focus({ preventScroll: true });
@@ -506,6 +509,7 @@ async function buildGuide() {
     if (!(data.phases || []).length) throw new Error('There was not enough in your answers to draft steps from. Add a little more and try again.');
     state.guide = { phases: data.phases, sig, edited: false };
     save();
+    tally('drafted');
   } catch (err) {
     g.error = err.message;
   }
@@ -525,30 +529,64 @@ function tickItem(key, html) {
 
 /** The count under a checklist, with a word of encouragement when something was just checked */
 function tallyHtml(kind, cheer = '') {
-  const keys = kind === 'g' ? guidePhases().flatMap((ph) => ph.steps.map(stepKey)) : openQuestions().map(openKey);
+  const keys = kind === 'g' ? guidePhases().flatMap((ph) => ph.steps.map(stepKey)) : kind === 'd' ? DOCUMENTS.map(docKey) : openQuestions().map(openKey);
   const done = keys.filter(ticked).length;
   if (!keys.length) return '';
   const all = done === keys.length;
-  const count = kind === 'g' ? `${done} of ${keys.length} steps done` : `${done} of ${keys.length} figured out`;
-  return `<span class="bar"><i style="width:${(done / keys.length) * 100}%"></i></span><span>${count}</span>${cheer || all ? `<strong class="cheer">${esc(all ? (kind === 'g' ? 'Every step done. You did it.' : 'Nothing left open. Well done.') : cheer)}</strong>` : ''}`;
+  const count = kind === 'g' ? `${done} of ${keys.length} steps done` : kind === 'd' ? `${done} of ${keys.length} in hand` : `${done} of ${keys.length} figured out`;
+  return `<span class="bar"><i style="width:${(done / keys.length) * 100}%"></i></span><span>${count}</span>${cheer || all ? `<strong class="cheer">${esc(all ? (kind === 'g' ? 'Every step done. You did it.' : kind === 'd' ? 'Every document in hand.' : 'Nothing left open. Well done.') : cheer)}</strong>` : ''}`;
 }
 
 const CHEERS = ['Nice.', 'One down.', 'That is progress.', 'Onward.', 'Good work.'];
 let cheerAt = 0;
 
 /** Every open question, with the section it came from */
-/**
- * The documents a plan leans on (survey results, floor plan, lending policy, budget, waiver).
- * The workbook never holds the files: each is listed with where the team said it lives.
- */
-function planDocs() {
-  const out = [];
-  for (const s of SECTIONS) for (const [i, name] of Object.entries(s.docs || {})) {
-    if (!started(state.sections[s.id])) continue;
-    const a = words(state.sections[s.id], Number(i)).trim();
-    out.push({ name, from: s.title, where: !a ? 'not noted yet' : a.length > 160 ? `see "${s.title}" in the appendix` : a });
+const docKey = (name) => `d:${name}`;
+
+/** Counted once per browser: a plan started, a plan with its action guide drafted. No names, just a tally. */
+function tally(event) {
+  const key = `lot-launch-counted-${event}`;
+  try {
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, '1');
+  } catch { return; }
+  call({ action: 'count', event }).catch(() => { /* a missed tally is fine */ });
+}
+
+/** Sends the plan to Shareable by email, with a copy to the person. Only when they ask. */
+async function sharePlan() {
+  const sh = live.share;
+  if (sh.busy) return;
+  sh.error = null;
+  if (!sh.name.trim() || !sh.email.trim()) { sh.error = 'Add your name and email first.'; render(); return; }
+  if (!sh.consent) { sh.error = 'Tick the box to say you want this sent.'; render(); return; }
+  sh.busy = true; render();
+  try {
+    const p = state.project;
+    await call({ action: 'share', name: sh.name, email: sh.email, consent: true, title: [p.name || p.org, p.city].map((x) => String(x || '').trim().split('\n')[0]).filter(Boolean).join(', '), plan: planMarkdown() });
+    sh.done = true;
+  } catch (err) {
+    sh.error = err.message;
   }
-  return out;
+  sh.busy = false;
+  render();
+}
+
+function shareCard() {
+  const sh = live.share;
+  if (sh.done) return `<div class="card upload no-print" role="status"><h3>Sent to Shareable</h3><p>Your plan is on its way to info@shareable.net, with a copy to ${esc(sh.email)}. If you change your plan, you can send it again.</p><div class="row"><button class="btn quiet small" data-act="share-again">Send again</button></div></div>`;
+  if (!sh.open) return `<div class="card upload no-print"><h3>Send a copy to Shareable</h3><p>Shareable would love to see what you are planning, and to know who to follow up with. This is optional.</p><div class="row"><button class="btn dark small" data-act="share-open">Send a copy to Shareable</button></div></div>`;
+  return `<div class="card upload no-print">
+    <h3>Send a copy to Shareable</h3>
+    <p>Your plan, as it stands now, is emailed to Shareable (info@shareable.net) with a copy to you. The workbook does not keep your plan or your email address.</p>
+    <div class="two">
+      <div class="field"><label for="share-name">Your name</label><input type="text" id="share-name" data-share="name" value="${esc(sh.name)}" autocomplete="name"></div>
+      <div class="field"><label for="share-email">Your email</label><input type="text" inputmode="email" id="share-email" data-share="email" value="${esc(sh.email)}" autocomplete="email"></div>
+    </div>
+    <label class="keep"><input type="checkbox" data-share-consent ${sh.consent ? 'checked' : ''}> Yes, send my plan to Shareable. They may email me about it.</label>
+    ${sh.error ? `<div class="error" role="alert">${esc(sh.error)}</div>` : ''}
+    <div class="row"><button class="btn dark small" data-act="share-send" ${sh.busy ? 'disabled' : ''}>${sh.busy ? 'Sending' : 'Send'}</button><button class="btn quiet small" data-act="share-close">Not now</button></div>
+  </div>`;
 }
 
 function openQuestions() {
@@ -573,8 +611,7 @@ function planBlocks() {
   }
   const open = openQuestions();
   if (open.length) out.push({ t: 'part', text: 'Still to figure out' }, ...open.map((o) => ({ t: 'step', text: o.text, from: o.from, done: ticked(openKey(o)) })));
-  const docs = planDocs();
-  if (docs.length) out.push({ t: 'part', text: 'Documents that go with this plan' }, ...docs.map((d) => ({ t: 'li', text: `${d.name}: ${d.where}` })));
+  if (DOCUMENTS.length) out.push({ t: 'part', text: 'Documents to have ready' }, ...DOCUMENTS.map((d) => ({ t: 'step', text: d, done: ticked(docKey(d)) })));
   out.push({ t: 'part', text: 'Appendix: what we wrote in each section', newPage: true });
   for (const f of PROJECT_FIELDS) if (!f.short && String(p[f.key] || '').trim()) out.push({ t: 'label', text: f.label }, { t: 'own', text: p[f.key] });
   for (const s of SECTIONS) {
@@ -732,7 +769,7 @@ function footer() {
   return `<footer>
     An experiment by the Relational Tech Project, built on the <a href="${TOOLKIT}" target="_blank" rel="noopener">Library of Things Toolkit 2.0</a> by Shareable (CC BY-NC-ND 4.0). It is not the toolkit itself.
     Check anything about insurance, legal or money with your own advisors.
-    <span class="no-print">What you write stays in this browser. It is sent to an AI model only to find toolkit passages that fit and to note how they connect to your project, and to draft your action guide. The AI never changes what you wrote.</span>
+    <span class="no-print">What you write stays in this browser. It is sent to an AI model only to find toolkit passages that fit and to note how they connect to your project, and to draft your action guide. The AI never changes what you wrote. It keeps an anonymous count of plans started and drafted, and nothing else.</span>
   </footer>`;
 }
 
@@ -917,7 +954,7 @@ function viewPlan() {
       <button class="btn" data-act="print">Print or save as PDF</button>
       <button class="btn dark" data-act="word">Download as Word</button>
       <button class="btn dark" data-act="copy">Copy for Google Docs or Word</button>
-    </div>` : `<p class="lede">Nothing here yet. Start with the first section and your plan will collect here.</p>
+    </div>${SHARE_ON ? shareCard() : ''}` : `<p class="lede">Nothing here yet. Start with the first section and your plan will collect here.</p>
       <div class="row"><button class="btn" data-go="${SECTIONS[0].id}">Go to the first section</button></div>`}
 
     ${begun.length ? `<section class="plan-part${guidePhases().length || live.guide.editing ? '' : ' no-print'}">
@@ -932,10 +969,11 @@ function viewPlan() {
       <p class="tally" data-tally="o" aria-live="polite">${tallyHtml('o')}</p>
     </section>` : ''}
 
-    ${planDocs().length ? `<section class="plan-part">
-      <h2>Documents that go with this plan</h2>
-      <p class="part-hint no-print">The workbook does not hold files. This is where you said each one lives, so whoever reads the plan can find it.</p>
-      <ul class="verbatim-list">${planDocs().map((d) => `<li><strong>${esc(d.name)}:</strong> ${esc(d.where)}</li>`).join('')}</ul>
+    ${DOCUMENTS.length ? `<section class="plan-part">
+      <h2>Documents to have ready</h2>
+      <p class="part-hint no-print">The workbook does not hold files. Tick each one off as your team has it, and keep them together with this plan.</p>
+      <ul class="todo">${DOCUMENTS.map((d) => tickItem(docKey(d), esc(d))).join('')}</ul>
+      <p class="tally" data-tally="d" aria-live="polite">${tallyHtml('d')}</p>
     </section>` : ''}
 
     <section class="plan-part appendix">
@@ -1016,6 +1054,7 @@ function render() {
 document.addEventListener('input', (e) => {
   const t = e.target;
   const sec = state.sections[state.view];
+  if (t.dataset.share) { live.share[t.dataset.share] = t.value; return; }
   if (t.dataset.project) { state.project[t.dataset.project] = t.value; save(); }
   else if (t.dataset.first !== undefined) {
     sec.first[Number(t.dataset.first)] = t.value; save();
@@ -1045,6 +1084,7 @@ document.addEventListener('change', (e) => {
     document.querySelector(`[data-tally="${key[0]}"]`).innerHTML = tallyHtml(key[0], !t.checked ? '' : phaseDone ? 'That whole stretch is done.' : CHEERS[cheerAt++ % CHEERS.length]);
     return;
   }
+  if (t.dataset.shareConsent !== undefined) { live.share.consent = t.checked; return; }
   if (t.dataset.keep === undefined) return;
   const sec = state.sections[state.view];
   sec.passages[Number(t.dataset.keep)].keep = t.checked;
@@ -1084,6 +1124,10 @@ document.addEventListener('click', async (e) => {
     case 'upload-apply': applyUpload(); break;
     case 'upload-clear': live.upload = { step: 'idle', name: '', found: null, error: null, note: '' }; render(); break;
     case 'print': window.print(); break;
+    case 'share-open': live.share.open = true; render(); document.getElementById('share-name')?.focus(); break;
+    case 'share-close': live.share.open = false; live.share.error = null; render(); break;
+    case 'share-again': live.share.done = false; live.share.open = true; render(); break;
+    case 'share-send': sharePlan(); break;
     case 'copy': case 'team-copy': {
       // Rich text for a paste that keeps headings, quotes and links; plain text rides along for anything else
       const team = el.dataset.act === 'team-copy';
@@ -1136,6 +1180,8 @@ document.addEventListener('keydown', (e) => {
     const config = await res.json();
     PROJECT_FIELDS = config.project;
     QV = config.version || 1;
+    DOCUMENTS = config.documents || [];
+    SHARE_ON = config.share === true;
     SECTIONS = config.sections;
   } catch {
     document.getElementById('main').innerHTML = '<div class="col"><div class="error" role="alert">The workbook could not load its questions. Check your connection and reload the page.</div></div>';

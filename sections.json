@@ -1,6 +1,7 @@
 {
-  "_readme": "This one file sets what the workbook asks. Change a title, a question or the order here and both the page and the server follow. 'version' is bumped only when the questions change so much that saved answers no longer line up: people who started before are offered their earlier answers as a download. Each section needs a unique id (letters only). Each of the 'questions' gets its own box. 'help' sits beside 'questions', one entry per question: the toolkit section and chapter to point to under that question, and its link. 'docs' marks questions that ask where a document lives (question position counted from 0, and a short name); the plan gathers those into one list. 'toolkit' tells the search where to look: 'search' is extra words to look for, 'sections' are toolkit sections to favour (matched on the start of their name), and 'always' is a chapter that is always included. In 'project', 'short' fields are one line and shown at the top of the plan ('fact' is a shorter label used there). After editing, run ./deploy.sh so the server picks it up.",
+  "_readme": "This one file sets what the workbook asks. Change a title, a question or the order here and both the page and the server follow. 'version' is bumped only when the questions change so much that saved answers no longer line up: people who started before are offered their earlier answers as a download. Each section needs a unique id (letters only). Each of the 'questions' gets its own box. 'help' sits beside 'questions', one entry per question: the toolkit section and chapter to point to under that question, and its link. 'documents' is the checklist of documents to have ready that the plan shows; the workbook never holds the files. 'toolkit' tells the search where to look: 'search' is extra words to look for, 'sections' are toolkit sections to favour (matched on the start of their name), and 'always' is a chapter that is always included. 'share' turns on the Send a copy to Shareable card on the plan page; leave it false until the function has an email key that may send from relationaltechproject.org (see the README). In 'project', 'short' fields are one line and shown at the top of the plan ('fact' is a shorter label used there). After editing, run ./deploy.sh so the server picks it up.",
   "version": 2,
+  "share": false,
   "project": [
     {
       "key": "city",
@@ -37,6 +38,13 @@
       "key": "operated",
       "label": "When you open your Library of Things, will it be operated by volunteers, staff, or a combination of both?"
     }
+  ],
+  "documents": [
+    "Needs assessment or survey results",
+    "Floor plan",
+    "Lending policy",
+    "Budget",
+    "Waiver(s), approved by your insurance provider"
   ],
   "sections": [
     {
@@ -80,7 +88,7 @@
       "title": "Resident needs and engagement",
       "brief": "What people have told you they need, and how they keep shaping the library.",
       "questions": [
-        "Please paste or summarize any findings or survey results from needs assessments, surveys, and informal conversations you have had about what people need from a Library of Things. If the full results live in a document, note where your team keeps it (a link or a file name).",
+        "Please paste or summarize any findings or survey results from needs assessments, surveys, and informal conversations you have had about what people need from a Library of Things.",
         "Briefly describe anything your team has done to connect with and collect input from folks who do not have English as a first language, may have accessibility needs that aren't easily apparent, and/or are otherwise hard to reach.",
         "After you have opened your LoT, what systems will you implement to enable borrowers to offer suggestions, feedback, and/or indicate needs?"
       ],
@@ -98,9 +106,6 @@
           "url": "https://www.shareable.net/toolkit/library-of-things/#h-needs-assessment-nbsp"
         }
       ],
-      "docs": {
-        "0": "Needs assessment and survey results"
-      },
       "toolkit": {
         "search": "needs assessment engagement survey community input listening residents outreach language accessibility feedback",
         "sections": [
@@ -117,8 +122,7 @@
         "When do you plan on opening? Giving at least two weeks for setup, when would you want to set up your Library of Things? Indicate if you plan on having volunteers and/or external staff assist with setup.",
         "Indicate whether your chosen space is accessible by public transit, if it is near other businesses and residences, parks or public infrastructure, and anything else that makes this space suitable for an LoT.",
         "Is the space accessible for people using wheelchairs and other mobility devices, and if not, do you plan on retrofitting the space?",
-        "Do you have a design for shelving and storage in the space? Will you need to acquire bins, shelves, peg boards? Provide a rough cost estimate for storage, if you can.",
-        "If you have a floor plan, note where your team keeps it (a link or a file name)."
+        "Do you have a design for shelving and storage in the space? Will you need to acquire bins, shelves, peg boards? Provide a rough cost estimate for storage, if you can."
       ],
       "help": [
         {
@@ -140,15 +144,8 @@
         {
           "label": "Section 2: Getting things, Chapter 3: Organizing and lending items",
           "url": "https://www.shareable.net/toolkit/library-of-things/#h-chapter-3-organizing-and-lending-items"
-        },
-        {
-          "label": "Section 3: Space, Chapter 1: How to find, acquire, and design a space",
-          "url": "https://www.shareable.net/toolkit/library-of-things/#h-space-considerations"
         }
       ],
-      "docs": {
-        "5": "Floor plan"
-      },
       "toolkit": {
         "search": "space location storage shelving access accessibility layout design floor plan setup transit",
         "sections": [
@@ -231,7 +228,7 @@
         "How many items can somebody check out at once and for how many days?",
         "Are there any special items that you think would require additional costs or require training before someone can check them out? Please describe those items here.",
         "Will you charge late fees? Will you require members to provide a credit card or other legal ID when they sign up for a membership?",
-        "If you have a lending policy, including contingencies for lost and damaged items, note where your team keeps it (a link or a file name). Otherwise, outline your thinking around what should happen when loss or damage to items occurs."
+        "If you have a lending policy, including contingencies for lost and damaged items, summarize it here. Otherwise, outline your thinking around what should happen when loss or damage to items occurs."
       ],
       "help": [
         {
@@ -255,9 +252,6 @@
           "url": "https://www.shareable.net/toolkit/library-of-things/#h-establishing-policies"
         }
       ],
-      "docs": {
-        "4": "Lending policy"
-      },
       "toolkit": {
         "search": "policies lending hours open checkout loan period late fees deposits ID loss damage training special items",
         "sections": [
@@ -317,8 +311,7 @@
         "How do you plan to raise these additional funds? (Crowdfunding/donation drive, grants, membership pre-sale, etc.)",
         "Describe any anticipated funding changes or plans for fundraising after the first 6 months of operation.",
         "Can you scale back your project if you are unable to raise all necessary funds? And if so, how?",
-        "Who will manage the budget? Where will funds be held? Who will have access to the accounts?",
-        "If you have filled in a budget, note where your team keeps it (a link or a file name)."
+        "Who will manage the budget? Where will funds be held? Who will have access to the accounts?"
       ],
       "help": [
         {
@@ -344,15 +337,8 @@
         {
           "label": "Section 7: Finance, Chapter 1: Income generation and operational budgeting",
           "url": "https://www.shareable.net/toolkit/library-of-things/#h-chapter-1-income-generation-and-operational-budgeting"
-        },
-        {
-          "label": "Section 7: Finance, Chapter 1: Income generation and operational budgeting",
-          "url": "https://www.shareable.net/toolkit/library-of-things/#h-chapter-1-income-generation-and-operational-budgeting"
         }
       ],
-      "docs": {
-        "6": "Budget"
-      },
       "toolkit": {
         "search": "budget startup costs funding fundraising grants crowdfunding membership income accounts",
         "sections": [
@@ -365,7 +351,7 @@
       "title": "Insurance and risk",
       "brief": "Waivers, insurance, and tool training.",
       "questions": [
-        "Note where your team keeps the waiver(s) you will ask your Library of Things users to sign (a link or a file name). Make sure this is approved by your insurance provider before launching.",
+        "Do you have the waiver(s) you will ask your Library of Things users to sign? (Make sure this is approved by your insurance provider before launching.)",
         "Often, providing tool training can increase insurance costs. Do you plan to provide training on the safe use of any tools, and do you know whether that will increase your insurance costs?"
       ],
       "help": [
@@ -378,9 +364,6 @@
           "url": "https://www.shareable.net/toolkit/library-of-things/#h-chapter-2-insurance"
         }
       ],
-      "docs": {
-        "0": "Waiver(s)"
-      },
       "toolkit": {
         "search": "insurance liability waiver risk safety training tools coverage",
         "sections": [
