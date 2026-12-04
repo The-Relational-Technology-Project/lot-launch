@@ -35,6 +35,24 @@ The workbook holds no files. Where a question is about a document (survey
 results, floor plan, lending policy, budget, waiver), it asks where the team
 keeps it, and the plan gathers those into "Documents that go with this plan".
 
+## Counts, and sending a plan to Shareable
+
+The function keeps three anonymous tallies in `lot_counts`: plans started,
+plans with an action guide drafted, and plans sent to Shareable. Each browser
+is counted once. To read them:
+
+```bash
+curl -s -X POST https://texakzqqenzpxawktbgx.supabase.co/functions/v1/lot-plan -H 'Origin: https://lot-launch.vercel.app' -H 'Content-Type: application/json' -d '{"action":"stats"}'
+```
+
+"Send a copy to Shareable" on the plan page emails the plan as plain text to
+info@shareable.net, with a copy to the person, from
+humans@relationaltechproject.org. Nothing is stored: no plan, no name, no
+email address. It needs a Resend API key that may send from
+relationaltechproject.org, saved on the Supabase project as the secret
+`LOT_RESEND_API_KEY`. Once that is there, set `"share": true` in
+`sections.json`.
+
 ## Changing the questions
 
 `sections.json` is the one file that sets what the workbook asks: the project

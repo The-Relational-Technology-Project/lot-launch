@@ -75,7 +75,7 @@ const MAX_TOKENS = 4096;
 // custom domain) goes in the LOT_PLAN_ORIGINS secret, comma-separated.
 const ALLOWED_ORIGINS = (Deno.env.get('LOT_PLAN_ORIGINS') ?? 'https://lot-launch.vercel.app')
   .split(',').map((o) => o.trim()).filter(Boolean);
-const ALLOWED_PATTERN = /^(https:\/\/lot-launch[a-z0-9-]*\.vercel\.app|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
+const ALLOWED_PATTERN = /^(https:\/\/lot-launch[a-z0-9-]*\.vercel\.app|https:\/\/(www\.)?yourlibraryofthings\.app|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
 // A whole conversation is 30 to 40 short turns plus eleven drafts, and a
 // workshop room can share one address
 const PER_ADDRESS_PER_HOUR = 400;
@@ -328,6 +328,46 @@ async function overDailyLimit(): Promise<boolean> {
   }
 }
 
+// Where a shared plan goes, and who it comes from
+const SHARE_TO = 'info@shareable.net';
+const SHARE_FROM = 'Library of Things Launch Plan <humans@relationaltechproject.org>';
+const SHARE_MAX_CHARS = 150_000;
+const SHARES_PER_ADDRESS_PER_HOUR = 5;
+const shares = new Map<string, { count: number; start: number }>();
+
+function overShareLimit(address: string): string | null {
+  const now = Date.now();
+  const bucket = shares.get(address);
+  if (!bucket || now - bucket.start > 3_600_000) { shares.set(address, { count: 1, start: now }); return null; }
+  bucket.count += 1;
+  return bucket.count > SHARES_PER_ADDRESS_PER_HOUR ? 'That is a lot of emails in one hour. Try again later.' : null;
+}
+
+function db(path: string, init: RequestInit = {}): Promise<Response> {
+  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+  return fetch(`${Deno.env.get('SUPABASE_URL') ?? ''}/rest/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' } });
+}
+
+/** Adds one to an anonymous tally. A failure is logged and never stops the person. */
+async function countBump(key: string): Promise<void> {
+  try {
+    const res = await db('rpc/lot_count_bump', { method: 'POST', body: JSON.stringify({ k: key }) });
+    if (!res.ok) console.error('lot-plan count failed', res.status);
+  } catch (err) {
+    console.error('lot-plan count failed', err);
+  }
+}
+
+async function countsAll(): Promise<Record<string, number>> {
+  try {
+    const res = await db('lot_counts?select=key,count');
+    const rows = res.ok ? await res.json() as { key: string; count: number }[] : [];
+    return Object.fromEntries(rows.map((r) => [r.key, r.count]));
+  } catch {
+    return {};
+  }
+}
+
 function overLimit(address: string): string | null {
   const now = Date.now();
   const day = new Date(now).toISOString().slice(0, 10);
@@ -548,6 +588,60 @@ Deno.serve(async (req) => {
       if (!(err instanceof WallError)) console.error('lot-plan wall failed', err);
       return fail(message, err instanceof WallError ? 400 : 502);
     }
+  }
+  // ---------- Anonymous tallies, and sending a plan to Shareable ----------
+
+  if (action === 'count') {
+    const event = String(body.event ?? '');
+    if (!['started', 'drafted'].includes(event)) return fail('Unknown event', 400);
+    const limited = overLimit((req.headers.get('x-forwarded-for') ?? 'unknown').split(',')[0].trim());
+    if (limited) return fail(limited, 429);
+    await countBump(event);
+    return new Response('{"ok":true}', { headers: { ...cors, 'Content-Type': 'application/json' } });
+  }
+  if (action === 'stats') {
+    return new Response(JSON.stringify(await countsAll()), { headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+  }
+  if (action === 'share') {
+    // The person asked for this: their plan goes to Shareable by email, with a copy to them.
+    // Nothing is written to the database but the tally of plans sent.
+    const who = (req.headers.get('x-forwarded-for') ?? 'unknown').split(',')[0].trim();
+    const limited = overLimit(who) ?? overShareLimit(who);
+    if (limited) return fail(limited, 429);
+    const oneLine = (v: unknown, max: number) => clip(v, max).replace(/[\r\n<>]+/g, ' ').trim();
+    const name = oneLine(body.name, 100);
+    const email = oneLine(body.email, 200);
+    const title = oneLine(body.title, 120);
+    const plan = String(body.plan ?? '').slice(0, SHARE_MAX_CHARS).trim();
+    if (body.consent !== true) return fail('Tick the box to say you want this sent', 400);
+    if (!name) return fail('Add your name', 400);
+    if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]{2,}$/.test(email)) return fail('That email address does not look right', 400);
+    if (plan.length < 200) return fail('There is not much of a plan to send yet. Answer a few more questions first.', 400);
+    // Its own key, because it has to be allowed to send from relationaltechproject.org
+    const key = Deno.env.get('LOT_RESEND_API_KEY') ?? '';
+    if (!key) return fail('Sending is not set up right now. Download your plan and email it to info@shareable.net instead.', 502);
+    const counts = await countsAll();
+    const text = [
+      `${name} (${email}) chose to send Shareable a copy of their Library of Things launch plan. Reply to this email to reach them.`,
+      '',
+      '----------',
+      '',
+      plan,
+      '',
+      '----------',
+      `Sent from the Library of Things Launch Plan workbook, an experiment by the Relational Tech Project. The workbook does not keep plans or email addresses. So far: ${counts.started ?? 0} plans started, ${counts.drafted ?? 0} with an action guide drafted, ${(counts.shared ?? 0) + 1} sent to Shareable.`,
+    ].join('\n');
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: SHARE_FROM, to: [SHARE_TO], cc: [email], reply_to: email, subject: `Library of Things launch plan${title ? `: ${title}` : ''}`, text }),
+    });
+    if (!res.ok) {
+      console.error('lot-plan share failed', res.status, (await res.text()).slice(0, 300));
+      return fail('The email could not be sent right now. Try again in a moment, or download your plan and email it to info@shareable.net.', 502);
+    }
+    await countBump('shared');
+    return new Response('{"ok":true}', { headers: { ...cors, 'Content-Type': 'application/json' } });
   }
   if (action === 'actions') {
     const parts: string[] = [];
