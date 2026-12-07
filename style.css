@@ -368,7 +368,6 @@ footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--line);
 .notes { min-height: 120px; }
 
 .passage { background: var(--white); border: 1.5px solid var(--navy); border-radius: 4px; padding: 16px 18px 14px; margin-top: 12px; }
-.passage.kept { border-width: 2.5px; background: var(--blue-wash); }
 .passage blockquote { margin: 0; font-family: var(--serif); font-size: 1.12rem; line-height: 1.5; quotes: "\201C" "\201D"; overflow-wrap: anywhere; }
 .passage blockquote::before { content: open-quote; }
 .passage blockquote::after { content: close-quote; }
@@ -380,8 +379,6 @@ footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--line);
 .from-toolkit { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--green); margin: 0 0 4px; }
 .passage:has(.for-you) blockquote { font-size: 1rem; border-left: 3px solid var(--blue); padding-left: 12px; }
 .ai-tag { display: inline-block; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; background: var(--lilac, #D0C4D4); color: var(--navy); padding: 1px 7px; border-radius: 3px; margin-right: 4px; vertical-align: 1px; }
-.keep { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-weight: 500; font-size: 0.95rem; min-height: 32px; cursor: pointer; }
-.keep input { width: 20px; height: 20px; accent-color: var(--navy); margin: 0; }
 
 .help { display: block; margin-top: 4px; font-weight: 400; font-size: 0.9rem; color: var(--soft); }
 .help a { color: var(--navy); text-underline-offset: 3px; }

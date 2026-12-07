@@ -22,18 +22,18 @@ Each section is:
    Any box can be left blank.
 2. **Still to figure out.** A notepad only the person writes in. AI adds
    nothing here.
-3. **"Looks good, next"** moves on.
-4. **Optional: things to consider.** A closed panel under the button. Opened
+3. **Optional: things to consider.** A closed panel above the button. Opened
    and asked for, it brings three or four toolkit passages quoted word for
    word, with links, chosen for what they wrote. The server checks every
    quote against the toolkit and drops any that is not exact. Each opens with
    a short note, labelled as AI, on what the passage could mean for this
-   team's plan; the note is not part of the plan. A passage goes into the
-   plan only if the person ticks it.
+   team's plan. Neither the notes nor the passages go into the plan; people
+   copy anything useful into "Still to figure out".
+4. **"Looks good, next"** moves on.
 
-The workbook holds no files. Where a question is about a document (survey
-results, floor plan, lending policy, budget, waiver), it asks where the team
-keeps it, and the plan gathers those into "Documents that go with this plan".
+The workbook holds no files. The plan has a "Documents to finalize" checklist
+(survey results, floor plan, lending policy, budget, waiver), set by
+`documents` in `sections.json`, for the team to tick off.
 
 ## Counts, and sending a plan to Shareable
 
@@ -56,8 +56,8 @@ relationaltechproject.org, saved on the Supabase project as the secret
 
 `sections.json` is the one file that sets what the workbook asks: the project
 fields, the sections, their order, the questions in each, the toolkit pointer
-under each question (`help`, one per question) and which questions are about
-a document (`docs`). Its `_readme` explains each part. Edit it, push, and run
+under each question (`help`, one per question) and the documents checklist
+(`documents`). Its `_readme` explains each part. Edit it, push, and run
 `./deploy.sh` so the server reads the same file.
 
 Bump `version` only when the questions change so much that saved answers
