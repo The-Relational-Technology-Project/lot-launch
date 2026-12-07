@@ -139,8 +139,7 @@ const words = (sec, i) => String(sec.first[i] || '');
 /** The questions they answered in a section, with their words */
 const answers = (spec, sec) => spec.questions.map((q, i) => ({ q, a: words(sec, i) })).filter((x) => x.a.trim());
 const answered = (sec) => sec.first.some((v) => String(v || '').trim());
-const kept = (sec) => sec.passages.filter((p) => p.keep);
-const started = (sec) => answered(sec) || kept(sec).length > 0 || lines(sec.notes).length > 0;
+const started = (sec) => answered(sec) || lines(sec.notes).length > 0;
 
 async function call(body) {
   let res;
@@ -187,9 +186,8 @@ async function look(id) {
     // What they wrote in other sections goes along, so the notes can speak to their whole plan
     const plan = SECTIONS.filter((s) => s.id !== id).map((s) => ({ title: s.title, text: answers(s, state.sections[s.id]).map((x) => x.a).join(' ') })).filter((x) => x.text.trim());
     const data = await call({ action: 'guide', section: id, project: state.project, plan, answers: spec.questions.map((q, i) => ({ q, a: String(sec.first[i] || '') })) });
-    // Passages go into the plan only when the person ticks them. Ones they already ticked stay, even if this look does not bring them back
-    const chosen = sec.passages.filter((p) => p.keep);
-    sec.passages = [...chosen, ...(data.passages || []).filter((p) => !chosen.some((c) => c.quote === p.quote)).map((p) => ({ ...p, keep: false }))];
+    // Passages are for reading only. They never go into the plan
+    sec.passages = data.passages || [];
     sec.looked = true;
   } catch (err) {
     live.error = err.message;
@@ -486,11 +484,11 @@ function uploadCard() {
 
 // ---------- The action guide: a timeline of steps drafted from their answers ----------
 
-/** What the action guide is drafted from: every answer, kept passage and open question */
+/** What the action guide is drafted from: every answer and open question */
 function guideInputs() {
   return SECTIONS.map((s) => {
     const sec = state.sections[s.id];
-    return { id: s.id, answers: answers(s, sec), open: lines(sec.notes), kept: kept(sec).map((k) => k.quote) };
+    return { id: s.id, answers: answers(s, sec), open: lines(sec.notes) };
   }).filter((x) => x.answers.length || x.open.length);
 }
 
@@ -539,8 +537,8 @@ function tallyHtml(kind, cheer = '') {
   const done = keys.filter(ticked).length;
   if (!keys.length) return '';
   const all = done === keys.length;
-  const count = kind === 'g' ? `${done} of ${keys.length} steps done` : kind === 'd' ? `${done} of ${keys.length} in hand` : `${done} of ${keys.length} figured out`;
-  return `<span class="bar"><i style="width:${(done / keys.length) * 100}%"></i></span><span>${count}</span>${cheer || all ? `<strong class="cheer">${esc(all ? (kind === 'g' ? 'Every step done. You did it.' : kind === 'd' ? 'Every document in hand.' : 'Nothing left open. Well done.') : cheer)}</strong>` : ''}`;
+  const count = kind === 'g' ? `${done} of ${keys.length} steps done` : kind === 'd' ? `${done} of ${keys.length} finalized` : `${done} of ${keys.length} figured out`;
+  return `<span class="bar"><i style="width:${(done / keys.length) * 100}%"></i></span><span>${count}</span>${cheer || all ? `<strong class="cheer">${esc(all ? (kind === 'g' ? 'Every step done. You did it.' : kind === 'd' ? 'Every document finalized.' : 'Nothing left open. Well done.') : cheer)}</strong>` : ''}`;
 }
 
 const CHEERS = ['Nice.', 'One down.', 'That is progress.', 'Onward.', 'Good work.'];
@@ -617,7 +615,7 @@ function planBlocks() {
   }
   const open = openQuestions();
   if (open.length) out.push({ t: 'part', text: 'Still to figure out' }, ...open.map((o) => ({ t: 'step', text: o.text, from: o.from, done: ticked(openKey(o)) })));
-  if (DOCUMENTS.length) out.push({ t: 'part', text: 'Documents to have ready' }, ...DOCUMENTS.map((d) => ({ t: 'step', text: d, done: ticked(docKey(d)) })));
+  if (DOCUMENTS.length) out.push({ t: 'part', text: 'Documents to finalize' }, ...DOCUMENTS.map((d) => ({ t: 'step', text: d, done: ticked(docKey(d)) })));
   out.push({ t: 'part', text: 'Appendix: what we wrote in each section', newPage: true });
   for (const f of PROJECT_FIELDS) if (!f.short && String(p[f.key] || '').trim()) out.push({ t: 'label', text: f.label }, { t: 'own', text: p[f.key] });
   for (const s of SECTIONS) {
@@ -625,16 +623,12 @@ function planBlocks() {
     if (!started(sec)) continue;
     out.push({ t: 'h1', text: s.title });
     for (const x of answers(s, sec)) out.push({ t: 'label', text: x.q }, { t: 'own', text: x.a });
-    if (kept(sec).length) {
-      out.push({ t: 'h2', text: 'From the toolkit' });
-      for (const k of kept(sec)) out.push({ t: 'quote', text: k.quote, source: k.heading, url: k.url });
-    }
     if (lines(sec.notes).length) {
       out.push({ t: 'h2', text: 'Still to figure out' });
       for (const l of lines(sec.notes)) out.push({ t: 'li', text: l });
     }
   }
-  out.push({ t: 'small', text: `${phases.length ? 'The action guide was drafted by AI from our answers and edited by us. ' : ''}Everything in the appendix is exactly as we wrote it. Toolkit passages are quoted word for word from the Library of Things Toolkit 2.0 by Shareable (CC BY-NC-ND 4.0).`, source: 'shareable.net/toolkit/library-of-things', url: TOOLKIT });
+  out.push({ t: 'small', text: `${phases.length ? 'The action guide was drafted by AI from our answers and edited by us. ' : ''}Everything in the appendix is exactly as we wrote it.`, source: 'shareable.net/toolkit/library-of-things', url: TOOLKIT });
   return out;
 }
 
@@ -851,13 +845,12 @@ function viewProject() {
   </div>`;
 }
 
-function passageHtml(p, i, withKeep) {
-  return `<div class="passage${withKeep && p.keep ? ' kept' : ''}">
+function passageHtml(p) {
+  return `<div class="passage">
     ${p.why ? `<p class="for-you"><span class="ai-tag">For your plan · AI note</span>${esc(p.why)}</p>` : ''}
     <div class="from-toolkit">From the toolkit, word for word</div>
     <blockquote>${esc(p.quote)}</blockquote>
     <div class="source">${sourceLine(p)}</div>
-    ${withKeep ? `<label class="keep"><input type="checkbox" data-keep="${i}" ${p.keep ? 'checked' : ''}> Add this passage to my plan</label>` : ''}
   </div>`;
 }
 
@@ -873,8 +866,8 @@ function viewSection(spec) {
   if (busy) consider = `<div class="writing"><span class="pulse"></span>Looking through the toolkit for passages that fit what you wrote</div>`;
   else if (!sec.looked) consider = `<p class="part-hint">If you want a second look before moving on: a few passages from Shareable's toolkit, word for word, each with a short AI note on what it could mean for your plan. Skip this if your answers feel settled.</p>${lookBtn(false)}`;
   else if (!sec.passages.length) consider = `<p class="part-hint">Nothing in the toolkit matched closely. You can add a little more to your answers and look again, or carry on.</p>${lookBtn(true)}`;
-  else consider = `<p class="part-hint">Picked for what you wrote. Each note is written by AI from your project and the passage under it, and stays out of your plan. The passages are Shareable's words. Tick any you want added to your plan.</p>
-      ${sec.passages.map((p, i) => passageHtml(p, i, true)).join('')}
+  else consider = `<p class="part-hint">Picked for what you wrote. Each note is written by AI from your project and the passage under it, and stays out of your plan. The passages are Shareable's words and are not added to your plan either. If one raises something for your team, copy it into "Still to figure out" above.</p>
+      ${sec.passages.map(passageHtml).join('')}
       ${lookBtn(true)}`;
 
   return `<div class="col">
@@ -897,15 +890,15 @@ function viewSection(spec) {
       <textarea id="notes" data-notes placeholder="For example: do we need a permit for the container?">${esc(sec.notes)}</textarea>
     </section>
 
-    <div class="row next">
-      <button class="btn" data-act="accept">Looks good, next</button>
-    </div>
-
     <details class="consider no-print" id="toolkit-part" ${busy || live.considerOpen === spec.id ? 'open' : ''}>
       <summary>Optional: things to consider from the toolkit${sec.looked && sec.passages.length ? ` (${sec.passages.length})` : ''}</summary>
       ${live.error ? `<div class="error" role="alert">${esc(live.error)}</div>` : ''}
       ${consider}
     </details>
+
+    <div class="row next">
+      <button class="btn" data-act="accept">Looks good, next</button>
+    </div>
     ${footer()}
   </div>`;
 }
@@ -947,7 +940,6 @@ function viewPlan() {
     return `<section class="plan-section">
       <h3>${esc(s.title)}</h3>
       ${answers(s, sec).map((x) => `<div class="qa"><p class="q">${esc(x.q)}</p><p class="verbatim">${esc(x.a)}</p></div>`).join('')}
-      ${kept(sec).length ? `<h4 class="plan-sub">From the toolkit</h4>${kept(sec).map((k) => `<div class="passage"><blockquote>${esc(k.quote)}</blockquote><div class="source">${sourceLine(k)}</div></div>`).join('')}` : ''}
       ${lines(sec.notes).length ? `<h4 class="plan-sub">Still to figure out</h4><ul class="verbatim-list">${lines(sec.notes).map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
     </section>`;
   }).join('');
@@ -977,15 +969,15 @@ function viewPlan() {
     </section>` : ''}
 
     ${DOCUMENTS.length ? `<section class="plan-part">
-      <h2>Documents to have ready</h2>
-      <p class="part-hint no-print">The workbook does not hold files. Tick each one off as your team has it, and keep them together with this plan.</p>
+      <h2>Documents to finalize</h2>
+      <p class="part-hint no-print">The workbook does not hold files. Tick each one off as your team finalizes it, and keep them together with this plan.</p>
       <ul class="todo">${DOCUMENTS.map((d) => tickItem(docKey(d), esc(d))).join('')}</ul>
       <p class="tally" data-tally="d" aria-live="polite">${tallyHtml('d')}</p>
     </section>` : ''}
 
     <section class="plan-part appendix">
       <h2>Appendix: what we wrote in each section</h2>
-      <p class="part-hint">Exactly as you wrote it. Toolkit passages are quoted word for word, with links.</p>
+      <p class="part-hint">Exactly as you wrote it.</p>
       ${long.map((f) => `<div class="qa"><p class="q">${esc(f.label)}</p><p class="verbatim">${esc(p[f.key])}</p></div>`).join('')}
       ${appendix}
     </section>` : ''}
@@ -1039,7 +1031,7 @@ function renderAsk() {
     </div>`).join('');
   if (a.busy) { /* the line above is already showing */ }
   else if (a.passages && !a.passages.length && !heard) result = `<p class="part-hint" style="margin-top:16px">The toolkit passages found do not answer this. Try other words, or take it to your 1:1 with Shareable.</p>`;
-  else if (a.passages) result = `<div style="margin-top:14px">${a.passages.map((p, i) => passageHtml(p, i, false)).join('')}${heard}</div>`;
+  else if (a.passages) result = `<div style="margin-top:14px">${a.passages.map(passageHtml).join('')}${heard}</div>`;
   el.innerHTML = `<div class="scrim no-print" data-act="ask-close"></div><div class="ask-panel no-print" role="dialog" aria-label="Ask the toolkit">
     <div class="card-head"><h3>Ask the toolkit</h3><button class="btn quiet small" data-act="ask-close">Close</button></div>
     <p class="hint">You get passages quoted word for word from Shareable's toolkit. Where a LoT Co-Lab session covered your question, you also get a short AI summary of what was discussed, labelled as a summary.</p>
@@ -1097,11 +1089,6 @@ document.addEventListener('change', (e) => {
     return;
   }
   if (t.dataset.shareConsent !== undefined) { live.share.consent = t.checked; return; }
-  if (t.dataset.keep === undefined) return;
-  const sec = state.sections[state.view];
-  sec.passages[Number(t.dataset.keep)].keep = t.checked;
-  t.closest('.passage').classList.toggle('kept', t.checked);
-  save();
 });
 
 document.addEventListener('click', async (e) => {
